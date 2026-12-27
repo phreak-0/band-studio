@@ -32,3 +32,7 @@ SOFTWARE.
 Planet maps
 Earth, Moon, Mars, Jupiter, Saturn, Neptune and Sun: Solar System Scope (solarsystemscope.com/textures), Creative Commons Attribution 4.0, based on NASA data. Changed: lit, recolored and rendered as globes.
 Moon and Mars height maps: Planet Pixel Emporium, James Hastings-Trew (planetpixelemporium.com). Changed: lit, recolored and rendered as globes.
+
+Snowy Peaks: rendered for this app from NASA SRTM elevation data (public domain) of Ama Dablam, Nepal.
+
+Weather skies: photographs from Poly Haven (polyhaven.com) by Greg Zaal, Jarod Guest, Dimitrios Savva and others, CC0. Cropped and regraded. Raindrops, snow, mist and lightning made for this app.
