@@ -50,6 +50,17 @@ class Link {
         return l.toString();
     }
 
+    /** How things stand between the phone and one band: paired, and connected by any app. */
+    String bond(String mac) {
+        JSONObject o = new JSONObject();
+        try {
+            BluetoothDevice d = adapter().getRemoteDevice(mac);
+            o.put("paired", d.getBondState() == BluetoothDevice.BOND_BONDED);
+            o.put("linked", Boolean.TRUE.equals(BluetoothDevice.class.getMethod("isConnected").invoke(d)));
+        } catch (Exception e) { }
+        return o.toString();
+    }
+
     void unpair(String mac) {
         try {
             BluetoothDevice d = adapter().getRemoteDevice(mac);
@@ -89,6 +100,7 @@ class Link {
                             try { s.close(); } catch (Exception x) { }
                             if (me != turn) return;
                             if (!paired || i == 2 || !b.isEnabled() || System.currentTimeMillis() - from > 15000) throw e;
+                            if (i == 0) try { d.fetchUuidsWithSdp(); Thread.sleep(900); } catch (RuntimeException x) { } // Android can hold on to an old idea of where the band listens
                             Thread.sleep(500 + 700 * i);
                         }
                     }

@@ -224,6 +224,19 @@ class Bridge {
     @JavascriptInterface public void signOut() { h.main.post(new Runnable() { @Override public void run() { MainActivity a = h.act; if (a != null) a.sign.close(); } }); }
     @JavascriptInterface public void look(final String mac) { h.main.post(new Runnable() { @Override public void run() { if (mac.matches("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}")) h.look.start(mac); else h.look.stop(); } }); }
 
+    @JavascriptInterface public String bond(String mac) { return h.link.bond(mac); }
+
+    /** What Health Connect has for the days before today. */
+    @JavascriptInterface public void past(final int days) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String s = "[]";
+                if (from(34)) try { s = Health.past(h.app, Math.min(30, days)); } catch (Throwable e) { }
+                h.tell("health", "past", s);
+            }
+        }).start();
+    }
+
     @JavascriptInterface public String bands() { return h.link.bands(); }
     @JavascriptInterface public void link(String mac, String mode) { h.link.open(mac, mode); }
     @JavascriptInterface public void send(String base64, String to) { h.link.send(base64, to); }
