@@ -141,9 +141,13 @@ class Band{
  gps(state,x){this.send(8,30,[[10,[[26,[[1,state],[2,2],[3,x]]]]]])}
  at(p){this.send(8,48,[[10,[[40,[[1,2],[2,Math.round(p.t)],[3,dbl(p.lon)],[4,dbl(p.lat)],[5,dbl(p.alt||0)],[6,{float:p.speed||0}],[7,{float:p.bear||0}]]]]]])}
  // everything the band still holds from the last two days; records stay on the band, so Mi Fitness gets them too
- async health(now=Date.now()/1000,tell=()=>{}){const ids=new Map(),add=b=>{const l=get(b,10,2);if(l)for(let i=0;i+7<=l.length;i+=7){const x=l.slice(i,i+7);ids.set(hex(x),x)}};
-  add(await this.ask(8,1,[[10,[[5,[[1,0]]]]]]));try{add(await this.ask(8,2))}catch(e){if(e.code==='closed')throw e}
-  this.ids=[...ids.values()].map(idOf);const todo=this.ids.filter(q=>!q.sport&&q.ts>now-60*3600&&q.ts<now+86400).sort((a,b)=>a.ts-b.ts),out=[];let n=0;for(const q of todo){tell(n++,todo.length);try{const r=parse(await this.record(q.raw));if(r)out.push(r)}catch(e){if(e.code==='closed')throw e}}return out}
+ // sleep comes first and every record is handed over as it arrives, so a dropped line doesn't lose what was already read
+ async health(now=Date.now()/1000,tell=()=>{},each=()=>{}){const ids=new Map(),add=b=>{const l=get(b,10,2);if(l)for(let i=0;i+7<=l.length;i+=7){const x=l.slice(i,i+7);ids.set(hex(x),x)}},ok=q=>!q.sport&&q.ts>now-60*3600&&q.ts<now+86400,zz=q=>q.sub===3||q.sub===8,rank=q=>zz(q)?0:q.det===1?1:2;
+  const list=async(sub,rest)=>{for(let i=0;;i++)try{add(await this.ask(8,sub,rest));return true}catch(e){if(e.code==='closed')throw e;if(i)return false}},day=n=>[[10,[[5,[[1,n]]]]]],one=await list(1,day(0)),two=await list(2);if(!one&&!two)throw Object.assign(Error('The band didn’t answer in time'),{code:'silent'});
+  if(![...ids.values()].map(idOf).some(q=>ok(q)&&zz(q)))try{add(await this.ask(8,1,day(1)))}catch(e){if(e.code==='closed')throw e}
+  this.ids=[...ids.values()].map(idOf);const all=this.ids.filter(ok),old=this.read??=new Set(),todo=all.filter(q=>!(q.ts<now-26*3600&&old.has(hex(q.raw)))).sort((a,b)=>rank(a)-rank(b)||b.ts-a.ts),out=[],R=this.report={found:all.length,sleep:all.filter(zz).length,unread:[],lost:0},again=new Set();let n=0,quiet=0;
+  for(const q of todo){tell(n++,todo.length);const id=hex(q.raw);try{const r=parse(await this.record(q.raw));quiet=0;old.add(id);if(r){out.push(r);each(r)}else R.unread.push(`${q.sub}.${q.det} v${q.ver}`)}catch(e){if(e.code==='closed')throw e;if(e.code==='silent'&&++quiet>3){R.lost++;break}if(again.has(id))R.lost++;else{again.add(id);todo.push(q)}}}
+  return out.sort((a,b)=>(a.start??a.ts)-(b.start??b.ts))}
  // workouts of the last month: the summary and, when the band recorded it, the route
  async workouts(have=new Set(),now=Date.now()/1000){const out=[],bad=[];for(const q of(this.ids||[]).filter(q=>q.sport&&(q.det===1||q.det===2)&&q.ts>now-30*86400&&!have.has(hex(q.raw))).sort((a,b)=>a.ts-b.ts||a.det-b.det))try{const b=await this.record(q.raw);out.push({id:hex(q.raw),ts:q.ts,sport:q.sub,...(q.det===2?{route:route(q,b)}:summary(q,b))})}catch(e){if(e.code==='closed')break;bad.push(e)}return out}
 }
