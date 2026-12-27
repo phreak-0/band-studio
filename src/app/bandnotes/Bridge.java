@@ -315,6 +315,8 @@ class Bridge {
 
     @JavascriptInterface public void status(final String title, final String text) { h.main.post(new Runnable() { @Override public void run() { Keep.say(title, text); } }); }
 
+    @JavascriptInterface public void ready() { h.main.post(new Runnable() { @Override public void run() { h.ready(); } }); }
+
     @JavascriptInterface public void dismiss(String key) { Notes.clear(key); }
 
     @JavascriptInterface public String icon(String pkg, int size, int kind) { try { return Notes.icon(h.app, pkg, size, kind); } catch (RuntimeException e) { return ""; } }

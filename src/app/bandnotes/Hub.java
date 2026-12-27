@@ -26,6 +26,8 @@ class Hub {
     volatile MainActivity act;
     volatile boolean shown;
     WebView web;
+    private boolean ready;
+    private final java.util.ArrayDeque<String> early = new java.util.ArrayDeque<String>(); // notifications that came before the page could listen
     private final PowerManager.WakeLock awake, line;
 
     private Hub(Context c) {
@@ -56,6 +58,7 @@ class Hub {
 
     WebView page() {
         if (web != null) return web;
+        ready = false;
         web = new WebView(ctx);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -82,16 +85,33 @@ class Hub {
         where.gps(false);
         WebView w = web;
         web = null;
+        ready = false;
         if (w != null) { loose(w); w.destroy(); }
     }
 
     /** Hands something to the page: tell("link", "open", "") calls phoneEvent(...) there. */
     void tell(String kind, String what, String text) {
-        run("window.phoneEvent&&phoneEvent(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(what) + "," + org.json.JSONObject.quote(text) + ")");
+        run("window.phoneEvent&&phoneEvent(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(what) + "," + org.json.JSONObject.quote(text) + ")", 8000);
     }
 
-    void run(final String js) {
-        if (!shown) try { awake.acquire(8000); } catch (RuntimeException e) { } // long enough to pass it on with the screen off
+    /** A notification: it waits when the page is still opening, and the phone stays awake until the band has had time to answer. Main thread. */
+    void note(String what, String text) {
+        final String js = "window.phoneEvent&&phoneEvent(\"note\"," + org.json.JSONObject.quote(what) + "," + org.json.JSONObject.quote(text) + ")";
+        if (web != null && ready) { run(js, 20000); return; }
+        if (early.size() >= 20) early.poll();
+        early.add(js);
+    }
+
+    /** The page listens now. */
+    void ready() {
+        ready = web != null;
+        while (ready && !early.isEmpty()) run(early.poll(), 20000);
+    }
+
+    void run(String js) { run(js, 8000); }
+
+    private void run(final String js, int ms) {
+        if (!shown) try { awake.acquire(ms); } catch (RuntimeException e) { } // long enough to pass it on with the screen off
         main.post(new Runnable() {
             @Override public void run() { if (web != null) web.evaluateJavascript(js, null); }
         });

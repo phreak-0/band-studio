@@ -27,12 +27,38 @@ public class Notes extends NotificationListenerService {
         try { return ((NotificationManager) c.getSystemService("notification")).isNotificationListenerAccessGranted(me(c)); } catch (RuntimeException e) { return false; }
     }
 
+    private static boolean asked;
+
+    /** Android sometimes lets go of this listener, mostly after an update, and doesn't come back by itself. */
+    static void check(Context c) {
+        if (it != null || !allowed(c)) { asked = false; return; }
+        try {
+            if (asked) { // asking wasn't enough: switching this part of the app off and on makes Android look again
+                PackageManager m = c.getPackageManager();
+                m.setComponentEnabledSetting(me(c), PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+                m.setComponentEnabledSetting(me(c), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+            }
+            asked = !asked;
+            requestRebind(me(c));
+        } catch (RuntimeException e) { }
+    }
+
+    private long seen() { return getSharedPreferences("band", 0).getLong("noted", 0); }
+
     @Override public void onListenerConnected() {
         it = this;
+        asked = false;
         Hub h = Hub.get(this);
         if (!Keep.running) Keep.start(getApplicationContext());
         h.tune.start();
         h.tell("app", "notes", "");
+        // what came in while Android wasn't telling us
+        final long from = seen();
+        if (from > 0) try {
+            StatusBarNotification[] all = getActiveNotifications();
+            RankingMap ranks = getCurrentRanking();
+            if (all != null) for (StatusBarNotification s : all) if (s.getPostTime() > from && s.getPostTime() > System.currentTimeMillis() - 600000) onNotificationPosted(s, ranks);
+        } catch (RuntimeException e) { }
     }
 
     @Override public void onListenerDisconnected() {
@@ -51,9 +77,29 @@ public class Notes extends NotificationListenerService {
         try { return String.valueOf(m.getApplicationLabel(m.getApplicationInfo(s.getPackageName(), 0))); } catch (PackageManager.NameNotFoundException e) { return s.getPackageName(); }
     }
 
-    @Override public void onNotificationPosted(StatusBarNotification s, RankingMap ranks) {
-        Hub h = Hub.now();
-        if (h == null || h.web == null || !Keep.running) return;
+    @Override public void onNotificationPosted(StatusBarNotification s, RankingMap ranks) { pass(s, ranks, false); }
+
+    /** Some apps only post the heading of a group. Those count when nothing else of the group is there a moment later. */
+    private void later(final StatusBarNotification s, final RankingMap ranks) {
+        Hub.get(this).main.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (it != Notes.this) return;
+                try {
+                    boolean there = false;
+                    for (StatusBarNotification o : getActiveNotifications()) {
+                        if (o.getKey().equals(s.getKey())) there = true;
+                        else if (o.getGroupKey().equals(s.getGroupKey())) return;
+                    }
+                    if (there) pass(s, ranks, true);
+                } catch (RuntimeException e) { }
+            }
+        }, 1500);
+    }
+
+    private void pass(StatusBarNotification s, RankingMap ranks, boolean alone) {
+        if (!Keep.running) { if (!Keep.wanted(this)) return; Keep.start(getApplicationContext()); }
+        Hub h = Hub.get(this);
+        if (!alone) getSharedPreferences("band", 0).edit().putLong("noted", Math.max(seen(), s.getPostTime())).apply();
         try {
             Notification n = s.getNotification();
             Bundle x = n.extras;
@@ -61,24 +107,26 @@ public class Notes extends NotificationListenerService {
             if (pkg.equals(getPackageName())) return;
             if (h.rings.posted(s, text(x, "android.title", "android.title.big"), app(s))) return;
             if (Notification.CATEGORY_CALL.equals(n.category) || Notification.CATEGORY_TRANSPORT.equals(n.category) || Notification.CATEGORY_PROGRESS.equals(n.category) || Notification.CATEGORY_SERVICE.equals(n.category)) return;
-            if (s.isOngoing() || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0 || x.containsKey("android.mediaSession") || x.getInt("android.progressMax", 0) > 0) return;
+            if (s.isOngoing() || x.containsKey("android.mediaSession") || x.getInt("android.progressMax", 0) > 0) return;
             Ranking r = new Ranking();
             if (ranks != null && ranks.getRanking(s.getKey(), r) && r.getImportance() < NotificationManager.IMPORTANCE_DEFAULT) return; // apps the person has set to silent
+            if (!alone && (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) { later(s, ranks); return; }
             String title = text(x, "android.title.big", "android.title"), body = text(x, "android.bigText", "android.text", "android.subText");
             if (title.length() == 0 && body.length() == 0) return;
-            String same = title + "\n" + body;
-            if (same.equals(last.get(s.getKey()))) return;
+            // the same words again are a new message, unless the app is only refreshing what is already there
+            String same = title + "\n" + body, old = last.get(s.getKey()), at = same + "\n" + n.when;
+            if (old != null && (old.equals(at) || (n.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0 && old.startsWith(same + "\n"))) return;
             if (last.size() > 200) last.clear();
-            last.put(s.getKey(), same);
-            h.tell("note", "new", new JSONObject().put("key", s.getKey()).put("pkg", pkg).put("app", app(s)).put("title", title).put("text", body).put("when", s.getPostTime()).toString());
+            last.put(s.getKey(), at);
+            h.note("new", new JSONObject().put("key", s.getKey()).put("pkg", pkg).put("app", app(s)).put("title", title).put("text", body).put("when", s.getPostTime()).toString());
         } catch (Exception e) { }
     }
 
     @Override public void onNotificationRemoved(StatusBarNotification s) {
         last.remove(s.getKey());
         Hub h = Hub.now();
-        if (h == null || h.web == null || !Keep.running) return;
-        if (!h.rings.removed(s.getKey())) h.tell("note", "gone", s.getKey());
+        if (h == null) return;
+        if (!h.rings.removed(s.getKey())) h.note("gone", s.getKey());
     }
 
     static void clear(String key) {

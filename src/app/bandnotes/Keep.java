@@ -17,13 +17,12 @@ import android.os.SystemClock;
 
 /** Holds the band's connection while the app is closed. */
 public class Keep extends Service {
-    private static final String TICK = "app.bandnotes.TICK";
+    static final String TICK = "app.bandnotes.TICK";
     private static final String BACK = "app.bandnotes.BACK";
     static volatile boolean running;
     private static volatile Keep it;
     private static volatile String title = "Your band", text = "Not connected";
     private Hub h;
-    private PendingIntent tick;
 
     static boolean wanted(Context c) { return c.getSharedPreferences("band", 0).getBoolean("keep", false) && near(c); }
 
@@ -40,7 +39,6 @@ public class Keep extends Service {
         @Override public void onReceive(Context c, Intent i) {
             String a = String.valueOf(i.getAction());
             if (a.equals(BACK)) { show(); return; }
-            if (a.equals(TICK)) { again(); h.tell("app", "tick", ""); return; }
             if (a.equals("android.intent.action.SCREEN_ON")) { h.tell("app", "lit", ""); return; }
             if (a.equals("android.bluetooth.adapter.action.STATE_CHANGED")) { if (i.getIntExtra("android.bluetooth.adapter.extra.STATE", 0) == 12) h.tell("app", "near", ""); return; }
             BluetoothDevice d = i.getParcelableExtra("android.bluetooth.device.extra.DEVICE");
@@ -54,16 +52,17 @@ public class Keep extends Service {
         IntentFilter f = new IntentFilter("android.bluetooth.device.action.ACL_CONNECTED");
         f.addAction("android.bluetooth.adapter.action.STATE_CHANGED");
         f.addAction("android.intent.action.SCREEN_ON");
-        IntentFilter t = new IntentFilter(TICK);
-        t.addAction(BACK);
+        IntentFilter t = new IntentFilter(BACK);
         if (Build.VERSION.SDK_INT >= 33) { registerReceiver(heard, f, 2); registerReceiver(heard, t, 4); } // these only come from Android itself
         else { registerReceiver(heard, f); registerReceiver(heard, t); }
-        tick = PendingIntent.getBroadcast(this, 1, new Intent(TICK).setPackage(getPackageName()), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        again();
+        again(this);
     }
 
     /** The next look at the band and the weather, also while the phone sleeps. */
-    private void again() { ((AlarmManager) getSystemService("alarm")).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 600000, tick); }
+    static void again(Context c) { ((AlarmManager) c.getSystemService("alarm")).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 600000, tick(c)); }
+
+    /** Goes to Boot, which Android can still reach after it has closed this service. */
+    private static PendingIntent tick(Context c) { return PendingIntent.getBroadcast(c, 1, new Intent(TICK).setClass(c, Boot.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT); }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         NotificationManager m = (NotificationManager) getSystemService("notification");
@@ -81,6 +80,7 @@ public class Keep extends Service {
         it = this;
         h.page();
         h.rings.listen();
+        Notes.check(this);
         return START_STICKY;
     }
 
@@ -108,7 +108,7 @@ public class Keep extends Service {
         it = null;
         running = false;
         try { unregisterReceiver(heard); } catch (RuntimeException e) { }
-        ((AlarmManager) getSystemService("alarm")).cancel(tick);
+        if (!wanted(this)) ((AlarmManager) getSystemService("alarm")).cancel(tick(this)); // otherwise the next look starts it again
         h.rings.stop();
         if (h.act == null) h.drop();
         super.onDestroy();
