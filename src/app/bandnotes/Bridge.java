@@ -55,6 +55,38 @@ class Bridge {
         }
     }
 
+    /** Watch faces opened from files, kept in the app's own folder. */
+    private java.io.File held(String id) {
+        if (id == null || !id.matches("im-[a-z0-9]{1,24}")) return null;
+        java.io.File d = new java.io.File(h.app.getFilesDir(), "faces");
+        d.mkdirs();
+        return new java.io.File(d, id);
+    }
+
+    @JavascriptInterface public boolean keepFace(String id, String base64) {
+        java.io.File f = held(id);
+        if (f == null) return false;
+        try {
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+            try { o.write(Base64.decode(base64, 0)); } finally { o.close(); }
+            return true;
+        } catch (Exception e) { f.delete(); return false; }
+    }
+
+    @JavascriptInterface public String kept(String id) {
+        java.io.File f = held(id);
+        if (f == null || !f.isFile()) return "";
+        try {
+            java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(f));
+            try { byte[] b = new byte[(int) f.length()]; in.readFully(b); return Base64.encodeToString(b, 2); } finally { in.close(); }
+        } catch (java.io.IOException e) { return ""; }
+    }
+
+    @JavascriptInterface public void drop(String id) {
+        java.io.File f = held(id);
+        if (f != null) f.delete();
+    }
+
     /** A file that ships inside the app, for the ready-made faces. */
     @JavascriptInterface public String asset(String name) {
         if (name == null || !name.matches("h/[a-z0-9-]+\\.(face|webp)")) return "";

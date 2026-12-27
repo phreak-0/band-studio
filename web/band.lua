@@ -99,22 +99,23 @@ end
 local function rightx(o, s, size, x) o:set { x=math.floor(x-strw(s)*size/1000+0.5), text=s } end
 local PX, PW = 0, 336 -- how far the screen reaches, in design units
 local function comma(n) return (tostring(n):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")) end
-local function topline(y) -- the readouts picked in the app, centred as one line
-  local S, val, seen = {}, {}, nil
+local function topline(y, heavy) -- the readouts picked in the app, centred as one line
+  local S, val, seen, z = {}, {}, nil, heavy and 24 or 22
   for i,k in ipairs(CFG.top) do
-    S[i] = { k=k, i=k~="date" and pic(clockv,0,y+2,"i_"..k) or nil, l=label(clockv,0,y,22,CFG.tc or WHITE) }
+    S[i] = { k=k, i=k~="date" and pic(clockv,0,y+2,"i_"..k) or nil, l=label(clockv,0,y,z,CFG.tc or WHITE), b=heavy and label(clockv,0,y,z,CFG.tc or WHITE) or nil }
   end
   local function lay()
     local w, key = (#S-1)*22, ""
     for _,q in ipairs(S) do
       q.s = q.k=="date" and date() or val[q.k] or "--"
-      q.w = strw(q.s)*22//1000+(q.i and 29 or 0) w=w+q.w key=key..q.s.."|"
+      q.w = strw(q.s)*z//1000+(q.i and 29 or 0) w=w+q.w key=key..q.s.."|"
     end
     if key==seen then return end seen=key
     local x = 168-w//2
     for _,q in ipairs(S) do
       if q.i then q.i:set { x=x } end
       q.l:set { x=x+(q.i and 29 or 0), text=q.s }
+      if q.b then q.b:set { x=x+(q.i and 29 or 0)+1, text=q.s } end -- drawn twice, a hair apart: heavier than the band's own bold
       x = x+q.w+22
     end
   end
@@ -131,13 +132,20 @@ local function space_face()
   if CFG.back then put("bg",0,0) end
   local tw = {}
   if not CFG.back then for i=1,10 do tw[i]=disc(clockv, PX+12+((i*83)%(PW-24)), 10+((i*67)%205), 1, WHITE) end end
-  for i,q in ipairs(CFG.layers) do M[#M+1]={ o=put(q.n,q.x,q.y), q=q, x=q.x, y=q.y } end
+  local globe, cols = nil, {} -- a turning globe: narrow windows onto one picture, each sliding at the pace of its own place on the ball
+  for i,q in ipairs(CFG.layers) do if q.mv=="cols" then globe=q
+    for j=1,#q.c,7 do local c=q.c local w=box(clockv,0,0,1,1) w:set({ x=c[j], y=c[j+1], w=c[j+2], h=c[j+3] })
+      local o=w:Image({ x=0, y=-c[j+6], src=src(q.n) }) o:clear_flag(CLICKABLE) o:add_flag(lvgl.FLAG.EVENT_BUBBLE)
+      cols[#cols+1]={ o=o, p=c[j+4], s=c[j+5] } end
+  else M[#M+1]={ o=put(q.n,q.x,q.y), q=q, x=q.x, y=q.y } end end
   for i,q in ipairs(CFG.path) do M[#M+1]={ o=q.n and put(q.n,-60,-60) or box(clockv,0,0,1,1), q=q, x=-60, y=-60 }
     if not q.n then M[#M].o:set({ x=-60, y=-60, w=q.d, h=q.d, radius=q.d, bg_color=q.c }) end end
   local T, beat = 0, 0
   local function step()
     if opened then return end
     T = T+0.033
+    if globe and beat%3==0 then local k=1-(T/globe.t)%1
+      for _,c in ipairs(cols) do local x=-(c.s+math.floor(k*c.p)) if x~=c.x then c.x=x c.o:set({ x=x }) end end end
     for _,m in ipairs(M) do local q, x, y = m.q, m.x, m.y
       if q.mv=="loop" then x=q.x-((T*q.v+q.ph)%q.p)
       elseif q.mv=="sway" then local a=(T/q.t+q.ph)*6.28319 x=q.x+q.ax*math.sin(a) y=q.y+q.ay*math.sin(q.ax==0 and a or a*2)
@@ -156,7 +164,7 @@ local function space_face()
   end
   step()
   if CFG.moving==1 then TIMERS[1]=lvgl.Timer { period=33, cb=function() pcall(step) end } end
-  local top = topline(20)
+  local top = topline(18, true)
   local hh, mm = sprite(clockv,"n",2), sprite(clockv,"n",2)
   return function(h,m)
     top()

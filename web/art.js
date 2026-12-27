@@ -35,7 +35,7 @@ const frost=(c,bg,x,y,w,h,r,tint='#ffffff2b')=>{c.save();c.beginPath();c.roundRe
 
 // ---- rising planets (original renders; realistic lighting, limb darkening, atmospheres)
 // wallpapers: photographs of planets lit and rendered ahead of time, one picture per step of motion
-const FRAMES={},bignum=o=>glyphs(o,'n','0123456789',122,800,'#fff');
+const FRAMES={},bignum=o=>glyphs(o,'n','0123456789',124,900,'#fff');
 const TOPIC={steps:'M8.600 3.500c1.500 0 2.500 1.700 2.500 4 0 1.900-.8 3.300-1 4.500l-3.300.5C6.500 10.800 6 9.500 6 7.800c0-2.500 1.100-4.300 2.600-4.300zM7 14.200l3.200-.5c.2 1.900-.3 3.100-1.500 3.300-1.200.1-1.800-1-1.700-2.800zM15.800 7c1.500.1 2.500 2 2.300 4.400-.1 1.700-.7 3-1.100 4.600l-3.200-.7c0-1.200-.6-2.600-.4-4.500.2-2.300 1-3.900 2.400-3.800zM13.600 17l3.100.7c-.1 1.800-.8 2.800-2 2.600-1.100-.2-1.500-1.500-1.100-3.300z',battery:'M13.200 2.500 5.500 13.500h5l-1 8L17.500 10h-5.200z',heart:'M12 20.300S3.500 15.300 3.500 9.200C3.500 6.300 5.600 4.300 8.100 4.300c1.700 0 3.100.9 3.900 2.300.8-1.400 2.200-2.300 3.900-2.300 2.500 0 4.600 2 4.600 4.900 0 6.100-8.500 11.100-8.500 11.100z',temp:'M12 2.500a3 3 0 0 0-3 3v8.300a5 5 0 1 0 6 0V5.500a3 3 0 0 0-3-3z'};
 const topIcons=(o,l,f='#fff')=>{for(const k of l)if(TOPIC[k])o['i_'+k]=canvas(24,24,c=>{c.fillStyle=f;c.fill(new Path2D(TOPIC[k]))})};
 // real places behind the glass, or the person's own picture
