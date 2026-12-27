@@ -27,3 +27,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+Planet maps
+Earth, Moon, Mars, Jupiter, Saturn, Neptune and Sun: Solar System Scope (solarsystemscope.com/textures), Creative Commons Attribution 4.0, based on NASA data. Changed: lit, recolored and rendered as globes.
+Moon and Mars height maps: Planet Pixel Emporium, James Hastings-Trew (planetpixelemporium.com). Changed: lit, recolored and rendered as globes.

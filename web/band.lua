@@ -87,6 +87,31 @@ local function weather(fn) -- calls fn(values) on every change; codes follow Xia
     watch("weather"..n, function(x) v[k]=x fn(v) end)
   end
 end
+local function rightx(o, s, size, x) o:set { x=math.floor(x-strw(s)*size/1000+0.5), text=s } end
+local function space_face(loops) -- planet pictures f0, f1, ... shown in turn; loops: wrap round, else sway back and forth
+  local planet = pic(clockv,0,232,"f0")
+  local tw = {}
+  for i=1,12 do tw[i]=disc(clockv, 12+((i*83)%312), 10+((i*67)%205), 1, WHITE) end
+  local n, k, dir, fr = CFG.frames, 0, 1, 0
+  lvgl.Timer { period=240, cb=function() if opened then return end pcall(function()
+    fr = fr + 1
+    local s = tw[fr%12+1] s:set { bg_opa=lvgl.OPA(30+(fr*37)%70) }
+    if n>1 then
+      if loops then k=(k+1)%n else
+        if k+dir<0 or k+dir>=n then dir=-dir end
+        k=k+dir
+      end
+      planet:set { src=src("f"..k) }
+    end
+  end) end }
+  local dd = label(clockv,0,20,22,0xD0D0D6)
+  local hh, mm = sprite(clockv,"n",2), sprite(clockv,"n",2)
+  return function(h,m)
+    mid(dd, date(), 22)
+    hh(string.format("%02d",h), 168, 50)
+    mm(string.format("%02d",m), 168, 150)
+  end
+end
 local function sky(code) -- scene number, name
   if not code then return 1, "No weather yet" elseif code==0 then return 0, "Clear" elseif code==1 then return 1, "Partly cloudy" elseif code==2 then return 1, "Overcast"
   elseif code==4 or code==5 then return 2, "Thunderstorm" elseif code==18 or code==32 or code==49 then return 1, "Fog" elseif code==53 or code==20 or (code>=29 and code<=31) then return 1, "Haze"
@@ -94,23 +119,50 @@ local function sky(code) -- scene number, name
   elseif code==3 then return 2, "Showers" elseif code==7 then return 2, "Light rain" elseif (code>=8 and code<=12) or (code>=21 and code<=25) or code==301 then return 2, "Rain" end
   return 1, "Cloudy"
 end
+--@moonwall
+local function face() return space_face() end
+--@jupiterwall
+local function face() return space_face() end
+--@saturnwall
+local function face() return space_face() end
+--@blackhole
+local function face() return space_face(true) end
+--@earthwall
+local function face() return space_face() end
+--@marswall
+local function face() return space_face() end
+--@sunwall
+local function face() return space_face() end
+--@neptunewall
+local function face() return space_face() end
 --@weather
 local function face()
   local bg, last, hour, V = pic(clockv,0,0,"w1"), 1, 12, {}
-  local clock, temp = sprite(clockv,"c",5), sprite(clockv,"t",4)
-  local d, cond, hl = label(clockv,0,26,20,WHITE), label(clockv,0,262,24,WHITE), label(clockv,0,296,20,WHITE)
+  local top = label(clockv,0,30,22,0xE5E5EA)
+  local temp = sprite(clockv,"t",4)
+  local cond = label(clockv,0,236,26,WHITE)
+  local hl = label(clockv,0,280,20,0xC8C8CE)
   local o = {}
-  for i,n in ipairs{"Humidity","UV","Air"} do local x=70+(i-1)*98 mid(label(clockv,0,372,18,0xE5E5EA), n, 18, x) o[i]={ label(clockv,0,400,24,WHITE), x } end
+  for i,n in ipairs{"Humidity","UV","Air"} do
+    local c = box(clockv, 14+(i-1)*104, 330, 94, 120, 0x000000)
+    c:set { bg_opa=lvgl.OPA(38) }
+    mid(label(c,0,16,16,0xC8C8CE), n, 16, 47)
+    o[i] = label(c,0,54,30,WHITE)
+  end
   local function draw()
     local i, name = sky(V.code)
     if i==0 and (hour<6 or hour>=20) then i=4 end
     if i~=last then last=i bg:set { src=src("w"..i) } end
-    temp(V.t and V.t.."*" or "--", V.t and 176 or 168, 140) mid(cond, name, 24)
-    mid(hl, V.hi and V.lo and ("High "..V.hi.."   Low "..V.lo) or "Open weather on your phone", 20)
-    for k,x in ipairs{ V.hum and V.hum.."%" or "--", V.uv and tostring(V.uv) or "--", V.air and tostring(V.air) or "--" } do mid(o[k][1], x, 24, o[k][2]) end
+    temp(V.t and V.t.."*" or "--", 168, 92)
+    mid(cond, name, 26)
+    mid(hl, V.hi and V.lo and ("H "..V.hi.."    L "..V.lo) or "Open weather on your phone", 20)
+    for k,x in ipairs{ V.hum and V.hum.."%" or "--", V.uv and tostring(V.uv) or "--", V.air and tostring(V.air) or "--" } do mid(o[k], x, 30, 61+(k-1)*104) end
   end
   weather(function(v) V=v draw() end) draw()
-  return function(h,m,s) clock(hm(h,m),168,54) mid(d, date(), 20) if h~=hour then hour=h draw() end end
+  return function(h,m)
+    mid(top, date().."    "..hm(h,m), 22)
+    if h~=hour then hour=h draw() end
+  end
 end
 --@glass
 local function face()
@@ -214,8 +266,8 @@ local function face()
 end
 --@minimal
 local function face()
-  local t, d = label(clockv,0,176,44,WHITE), label(clockv,0,246,24,ACC)
-  return function(h,m) mid(t, hm(h,m), 44) mid(d, date(), 24) end
+  local clock, d = sprite(clockv,"c",5), label(clockv,0,276,24,ACC)
+  return function(h,m) clock(hm(h,m),168,178) mid(d, date(), 24) end
 end
 --@bold
 local function face()
@@ -237,29 +289,24 @@ local function face()
 end
 --@analog
 local function face()
-  local X, Y = 168, 240
-  for i=0,11 do local a=math.rad(i*30) disc(clockv, X+146*math.sin(a), Y-146*math.cos(a), i%3==0 and 6 or 3, i%3==0 and WHITE or 0x636366) end
-  local d = label(clockv,0,316,20,DIM)
-  local function hand(n, step, r, c) local o={} for i=1,n do o[i]=disc(clockv,X,Y,r,c) end
-    return function(deg) local a=math.rad(deg) for i=1,n do move(o[i], X+i*step*math.sin(a)-r, Y-i*step*math.cos(a)-r) end end end
-  local hour, min = hand(13,6,8,WHITE), hand(20,6,6,WHITE)
-  disc(clockv,X,Y,13,ACC)
-  local sec, last = disc(clockv,X,Y,6,ACC), nil
-  return function(h,m,s)
-    if last~=m then last=m hour((h%12)*30+m/2) min(m*6) mid(d, date(), 20) end
-    local a=math.rad(s*6) move(sec, X+146*math.sin(a)-6, Y-146*math.cos(a)-6)
-  end
+  pic(clockv,0,0,"bg")
+  local d = label(clockv,0,288,20,DIM)
+  local function hand(set) local o, off, last = pic(clockv,0,0,set.."0"), CFG.off[set], nil
+    return function(i) if i~=last then last=i o:set { src=src(set..i), x=off[i+1][1], y=off[i+1][2] } end end end
+  local hour, min, sec = hand("h"), hand("m"), hand("s")
+  disc(clockv,168,240,8,ACC) disc(clockv,168,240,3,0)
+  return function(h,m,s) hour((h%12)*5+m//12) min(m) sec(s) mid(d, date(), 20) end
 end
 --@ring
 local function face()
   local dots, last = {}, nil
   for i=0,59 do
     local a, r = math.rad(i*6), i%5==0 and 5 or 3
-    dots[i] = disc(clockv, 168+146*math.sin(a), 240-146*math.cos(a), r, GREY)
+    dots[i] = disc(clockv, 168+148*math.sin(a), 240-148*math.cos(a), r, GREY)
   end
-  local t, d = label(clockv,0,200,44,WHITE), label(clockv,0,260,24,DIM)
+  local clock, d = sprite(clockv,"c",5), label(clockv,0,276,24,DIM)
   return function(h,m,s)
-    mid(t, hm(h,m), 44) mid(d, date(), 24)
+    clock(hm(h,m),168,196) mid(d, date(), 24)
     if last and s==last+1 then dots[s]:set { bg_color=ACC }
     elseif s~=last then for i=0,59 do dots[i]:set { bg_color = i<=s and ACC or GREY } end end
     last = s
@@ -267,18 +314,16 @@ local function face()
 end
 --@words
 local function face()
-  local N = {"one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"}
-  local M = {[5]="five",[10]="ten",[15]="quarter",[20]="twenty",[25]="twenty five",[30]="half"}
-  local o = {}
-  for i=1,3 do o[i]=label(clockv,34,110+(i-1)*62,44,WHITE) end
-  local d, last = label(clockv,34,392,24,DIM), nil
+  local o = {} for i=1,3 do o[i]=pic(clockv,28,92+(i-1)*76,"wpast") end
+  local M = {[5]="five",[10]="ten",[15]="quarter",[20]="twenty",[25]="twentyfive",[30]="half"}
+  local d, last = label(clockv,30,398,24,DIM), nil
   return function(h,m)
     if last==m then return end last=m
     local r, w = (m+2)//5*5, nil
-    local hour = N[((r>30 and h+1 or h)-1)%12+1]
-    if r==0 or r==60 then w={hour,"o'clock",""} elseif r<=30 then w={M[r],"past",hour} else w={M[60-r],"to",hour} end
-    for i=1,3 do o[i]:set { text=w[i], text_color=(i==(r%60==0 and 1 or 3)) and ACC or WHITE } end
-    d:set { text=date().."   "..hm(h,m) }
+    local hour = "a"..((r>30 and h+1 or h)-1)%12+1
+    if r==0 or r==60 then w={hour,"woclock"} elseif r<=30 then w={"w"..M[r],"wpast",hour} else w={"w"..M[60-r],"wto",hour} end
+    for i=1,3 do show(o[i], w[i]~=nil) if w[i] then o[i]:set { src=src(w[i]) } end end
+    txt(d, date().."   "..hm(h,m))
   end
 end
 --@activity
@@ -315,12 +360,12 @@ local function face()
 end
 --@calendar
 local function face()
-  local t, mo = label(clockv,26,34,44,WHITE), label(clockv,28,92,20,ACC)
+  local clock, mo = sprite(clockv,"c",5), label(clockv,28,92,20,ACC)
   for i=1,7 do local l=label(clockv,0,132,18,DIM) mid(l, DAYS[i]:sub(1,1), 18, 42+(i-1)*42) end
   local mark, cells, last = disc(clockv,0,0,19,ACC), {}, nil
   for i=1,42 do cells[i]=label(clockv,0,168+((i-1)//7)*44,20,WHITE) end
   return function(h,m)
-    txt(t, hm(h,m))
+    clock(hm(h,m),26,38,"left")
     local y,mm,d,w = today()
     if last==d then return end last=d
     txt(mo, MONTHS[mm].." "..y)
@@ -337,13 +382,13 @@ local function face()
 end
 --@year
 local function face()
-  local t = label(clockv,0,40,44,WHITE)
+  local clock = sprite(clockv,"c",5)
   pic(clockv,21,124,"dim")
   local a, b = box(clockv,21,124,294,1), box(clockv,21,124,1,14)
   pic(a,0,0,"lit") local bi = pic(b,0,0,"lit")
   local n, l, last = label(clockv,0,392,30,WHITE), label(clockv,0,432,20,DIM), nil
   return function(h,m)
-    mid(t, hm(h,m), 44)
+    clock(hm(h,m),168,46)
     local y,mo,d = today()
     if last==d then return end last=d
     local done, all = civil(y,mo,d)-civil(y,1,1)+1, civil(y+1,1,1)-civil(y,1,1)
@@ -355,30 +400,30 @@ local function face()
 end
 --@countdown
 local function face()
-  local t, n, u = label(clockv,0,42,30,DIM), label(clockv,0,316,24,WHITE), label(clockv,0,272,24,ACC)
-  local o = {} for i=1,4 do o[i]=pic(clockv,0,140,"s0") end
+  pic(clockv,0,0,"bg")
+  local clock, num = sprite(clockv,"c",5), sprite(clockv,"t",4)
+  local n, u = label(clockv,0,352,24,WHITE), label(clockv,0,274,24,WHITE)
   mid(n, CFG.name, 24)
   local last
   return function(h,m)
-    mid(t, hm(h,m), 30)
+    clock(hm(h,m),168,46)
     local y,mo,d = today()
     if last==d then return end last=d
     local k = civil(CFG.y,CFG.m,CFG.d)-civil(y,mo,d)
-    local s = tostring(math.min(9999,math.abs(k)))
-    for i=1,4 do show(o[i], i<=#s) if i<=#s then o[i]:set { x=168-#s*37+(i-1)*74, src=src("s"..s:sub(i,i)) } end end
+    num(tostring(math.min(9999,math.abs(k))),168,158)
     mid(u, k==0 and "It's today!" or (math.abs(k)==1 and "day " or "days ")..(k>0 and "until" or "since"), 24)
   end
 end
 --@timetable
 local function face()
-  local t, dl = label(clockv,26,30,44,WHITE), label(clockv,28,86,20,DIM)
+  local clock, dl = sprite(clockv,"c",5), label(clockv,28,88,20,DIM)
   local c = box(clockv,16,128,304,142,CARD,28)
   local k, n, l = label(c,22,14,18,ACC), label(c,22,40,30,WHITE), label(c,22,80,20,DIM)
   box(c,22,114,260,10,GREY,5) local bar = box(c,22,114,10,10,ACC,5)
   local h1 = label(clockv,28,286,18,DIM)
   local r = {} for i=1,3 do r[i]={ label(clockv,28,314+(i-1)*42,20,ACC), label(clockv,104,314+(i-1)*42,20,WHITE) } end
   return function(h,m)
-    txt(t, hm(h,m))
+    clock(hm(h,m),26,36,"left")
     local _,_,d,w = today()
     txt(dl, DAYS[w].." "..d)
     local now, day, cur, nx = h*60+m, CFG.week[w], nil, 1
@@ -425,9 +470,9 @@ local function face()
   local N = {"New moon","Waxing crescent","First quarter","Waxing gibbous","Full moon","Waning gibbous","Last quarter","Waning crescent"}
   for _,p in ipairs{{40,60,2},{290,96,3},{62,300,2},{300,280,2},{24,190,2},{250,40,2},{312,180,2}} do disc(clockv,p[1],p[2],p[3],0x636366) end
   local o = pic(clockv,78,60,"p0")
-  local t, n, d, last = label(clockv,0,278,44,WHITE), label(clockv,0,344,24,ACC), label(clockv,0,384,20,DIM), nil
+  local clock, n, d, last = sprite(clockv,"c",5), label(clockv,0,344,24,ACC), label(clockv,0,384,20,DIM), nil
   return function(h,m)
-    mid(t, hm(h,m), 44)
+    clock(hm(h,m),168,276)
     local y,mo,dd = today()
     if last==dd then return end last=dd
     local age = (civil(y,mo,dd)+0.5-10962.76)%29.530588 -- new moon on 2000-01-06
@@ -456,11 +501,12 @@ local function face()
   end
   local t = label(clockv,0,24,44,WHITE)
   local say = label(clockv,0,84,20,DIM)
-  local sky = box(clockv,0,112,336,200)
-  pic(sky,34,14,"moon") for _,p in ipairs{{118,24},{160,48},{212,22},{26,120},{300,110},{296,36}} do disc(sky,p[1],p[2],2,WHITE) end
-  box(clockv,68,304,200,8,GREY,4)
-  local pet = pic(clockv,88,144,"a")
-  local food_i, ball, heart, zz = pic(clockv,144,120,"apple"), pic(clockv,238,240,"ball"), pic(clockv,226,130,"heart"), label(clockv,250,150,30,ACC,"z")
+  local scene, night_on = pic(clockv,0,112,"day"), false
+  local days = (now-born)//86400+1
+  local body = box(clockv,88,112,160,192)
+  local pet = pic(body,0,32,"a")
+  if days>=7 then pic(body,50,8,"crown") elseif days>=3 then pic(body,96,28,"bow") end
+  local food_i, ball, heart, zz = pic(clockv,144,120,"apple"), pic(clockv,238,240,"ball"), pic(clockv,226,130,"heart"), label(clockv,250,150,30,WHITE,"z")
   tap(box(clockv,68,122,200,180), function() act("love") end)
   local function meter(x, name, color)
     label(clockv,x,322,18,DIM,name) box(clockv,x,350,140,12,GREY,6)
@@ -493,12 +539,12 @@ local function face()
     if v-walked>=500 then joy=clamp(joy+4*((v-walked)//500)) walked=v-v%500 save() end
   end)
   local look
-  local function draw(name, x, y) if look~=name then look=name pet:set { src=src(name) } end move(pet, x, y) end
+  local function draw(name, x, y) if look~=name then look=name pet:set { src=src(name) } end move(body, x, y-32) end
   local function frame()
     beat=beat+1
     local night, k = asleep(), left
     if left>0 then left=left-1 end
-    show(sky, night) show(zz, night) show(food_i, mode=="eat" and k>4) show(ball, mode=="play" and k>0) show(heart, mode=="love" and k>0)
+    if night~=night_on then night_on=night scene:set { src=src(night and "night" or "day") } end show(zz, night) show(food_i, mode=="eat" and k>4) show(ball, mode=="play" and k>0) show(heart, mode=="love" and k>0)
     if night then draw("z", 88, 144) move(zz, 246+(beat%4)*8, 176-(beat%4)*14)
     elseif k>0 and mode=="eat" then move(food_i, 144, 120+(7-k)*28) draw(k%2==0 and "e" or "y", 88, 144)
     elseif k>0 and mode=="play" then move(ball, 24+(beat%2)*240, 180+(beat%2)*50) draw("y", 78+(beat%2)*20, 144-(beat%2)*22)
@@ -512,6 +558,113 @@ local function face()
   age() save() pcall(frame)
   lvgl.Timer { period=500, cb=function() pcall(frame) end }
   return function(h,m,s) mid(t, hm(h,m), 44) if s==0 then age() end end
+end
+--@breathe
+local function face()
+  ZONE = { 0, 0, 336, 86 }
+  local clock, o = sprite(clockv,"c",5), pic(clockv,28,100,"f0")
+  local t, d = label(clockv,0,392,30,WHITE), label(clockv,0,434,20,DIM)
+  local step, idle = nil, 0
+  local function rest() step=nil o:set { src=src("f8") } mid(t,"Breathe",30) mid(d,"Tap to start a minute",20) end
+  tap(box(clockv,0,100,336,380), function() if step then rest() else step=0 end end)
+  rest()
+  lvgl.Timer { period=250, cb=function() pcall(function() -- 5 s in, 5 s out, six times
+    if not step or opened then return end
+    local k = step%40
+    o:set { src=src("f"..(k<20 and k*15//19 or (39-k)*15//19)) }
+    mid(t, k<20 and "Breathe in" or "Breathe out", 30) mid(d, (240-step+3)//4 .." seconds left", 20)
+    step = step+1
+    if step>=240 then rest() mid(t,"Well done",30) end
+  end) end }
+  return function(h,m) clock(hm(h,m),168,26) end
+end
+--@world
+local function face()
+  local clock, d = sprite(clockv,"c",5), label(clockv,28,92,20,ACC)
+  local rows = {}
+  for i,c in ipairs(CFG.cities) do
+    local b = box(clockv,16,132+(i-1)*110,304,102,CARD,28)
+    label(b,20,18,24,WHITE,c[1])
+    rows[i] = { sprite(b,"b",5), label(b,20,56,18,DIM), c[2] }
+  end
+  return function(h,m)
+    clock(hm(h,m),24,34,"left") txt(d, date())
+    for _,r in ipairs(rows) do
+      local n = h*60+m+r[3]
+      r[1](hm(n%1440//60,n%60),286,32,"right")
+      txt(r[2], n<0 and "Yesterday" or n>=1440 and "Tomorrow" or "Today")
+    end
+  end
+end
+--@calculator
+local function face()
+  ZONE = { 0, 0, 336, 96 }
+  local t = label(clockv,24,14,18,DIM)
+  local big, small = sprite(clockv,"b",9), sprite(clockv,"d",14)
+  local cur, acc, op, fresh, lastop, lastb, held, heldop = "0", nil, nil, true, nil, nil, nil, nil
+  local function num() return (tonumber(cur) or 0)+0.0 end
+  local function fmt(v)
+    if v~=v or v==math.huge or v==-math.huge then return "Error" end
+    if v==0 then return "0" end
+    local e = math.floor(math.log(math.abs(v))/math.log(10)+1e-12)
+    if math.abs(v)/10.0^e>=9.999995 and (e>=8 or e<-6) then e=e+1 end -- rounds up to the next power
+    local far = e>=9 or e<-6
+    local s = string.format("%."..(far and 5 or math.max(0,math.min(8,8-e))).."f", far and v/10.0^e or v)
+    if s:find("%.") then s=s:gsub("0+$",""):gsub("%.$","") end
+    if far then s=s.."e"..math.floor(e) end
+    return s
+  end
+  local err = label(clockv,214,46,30,WHITE)
+  local ops = {}
+  local function draw()
+    local s, bad = cur, cur=="Error"
+    if not bad and not s:find("e") then
+      local sign, int, rest = s:match("^(%-?)(%d+)(.*)$")
+      if int then s=sign..int:reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")..rest end
+    end
+    txt(err, bad and "Error" or "")
+    big((not bad and #s<=8) and s or "", 310, 36, "right") small((not bad and #s>8) and s or "", 310, 48, "right")
+    for k,o in pairs(ops) do o:set { bg_color = (op==k and fresh) and 0xFFD9A0 or 0xFF9F0A } end
+  end
+  local function calc(a, o, b) if o=="+" then return a+b elseif o=="-" then return a-b elseif o=="x" then return a*b end return b==0 and 0/0 or a/b end
+  local pct = false
+  local function press(k)
+    if cur=="Error" and k~="C" then return end
+    if k~="%" and not k:match("[%+%-x/]") then pct=false end
+    if k:match("%d") then
+      if fresh then cur=k fresh=false elseif #cur:gsub("[-.]","")<9 then cur=cur=="0" and k or cur=="-0" and "-"..k or cur..k end
+    elseif k=="." then if fresh then cur="0." fresh=false elseif not cur:find("%.") then cur=cur.."." end
+    elseif k=="C" then cur,acc,op,fresh,lastop,held = "0",nil,nil,true,nil,nil
+    elseif k=="n" then cur = cur:sub(1,1)=="-" and cur:sub(2) or cur=="0" and "0" or "-"..cur
+    elseif k=="%" then cur=fmt((op=="+" or op=="-") and acc*num()/100 or num()/100) fresh,pct=true,true
+    elseif k=="=" then
+      local v = num()
+      if op then
+        lastop,lastb = op,v v=calc(acc,op,v) op=nil
+        if held then v=calc(held,heldop,v) held=nil end
+        cur=fmt(v)
+      elseif lastop then cur=fmt(calc(v,lastop,lastb)) end
+      fresh = true
+    else -- x and / go before + and -
+      local v, strong = num(), k=="x" or k=="/"
+      if op and (not fresh or pct) then
+        if strong and (op=="+" or op=="-") then held,heldop = acc,op
+        else v=calc(acc,op,v) if held and not strong then v=calc(held,heldop,v) held=nil end cur=fmt(v) end
+      end
+      acc,op,fresh,pct = v,k,true,false
+    end
+    draw()
+  end
+  local K = { {"C","n","%","/"}, {"7","8","9","x"}, {"4","5","6","-"}, {"1","2","3","+"}, {"0","",".","="} }
+  for r,row in ipairs(K) do for c,k in ipairs(row) do if k~="" then
+    local w = k=="0" and 152 or 72
+    local o = box(clockv, 12+(c-1)*80, 102+(r-1)*74, w, 68, c==4 and 0xFF9F0A or r==1 and 0x636366 or 0x2C2C2E, 34)
+    pic(o, k=="0" and 14 or w//2-22, 12, "k"..k:byte())
+    if c==4 and k~="=" then ops[k]=o end
+    tap(o, function() press(k) end)
+  end end end
+  draw()
+  return function(h,m) txt(t, hm(h,m)) end
 end
 --@notes
 local NOTES, TOTAL, SAVE = IDX.notes, IDX.total, "/data/bandnotes.txt"
