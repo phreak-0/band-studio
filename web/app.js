@@ -75,49 +75,59 @@ let timer,cur=-1,face=FACES[0],tab=0,base='root',L,pg=1,photo=null;
 function store(){clearTimeout(timer);try{const {th,...s}=S;localStorage.setItem(KEY,JSON.stringify(s));return true}catch{toast('Storage is full, so the last change wasn’t saved');return false}}
 const soon=()=>{clearTimeout(timer);timer=setTimeout(store,300)};
 // ---- the bands: id, name, screen, corner radius
-const BANDS=[['band9pro','Smart Band 9 Pro',336,480,56],['band10pro','Smart Band 10 Pro',336,480,56],['band8pro','Smart Band 8 Pro',336,480,56],['band10','Smart Band 10',212,520,106],['band9','Smart Band 9',192,490,90],['redmi4','Redmi Watch 4',390,450,80],['redmi6','Redmi Watch 6',432,514,80],['s3','Watch S3',466,466,233],['s4','Watch S4',466,466,233]].map(([id,name,w,h,r])=>({id,name,w,h,r}));
+const BANDS=[['band9pro','Smart Band 9 Pro',336,480,56],['band10pro','Smart Band 10 Pro',336,480,56],['band8pro','Smart Band 8 Pro',336,480,56],['band10','Smart Band 10',212,520,106],['band9','Smart Band 9',192,490,90],['redmi4','Redmi Watch 4',390,450,80],['band11','Smart Band 11',212,520,106],['redmi5','Redmi Watch 5',432,514,80],['redmi6','Redmi Watch 6',432,514,80],['s3','Watch S3',466,466,233],['s4','Watch S4',466,466,233],['s5','Watch S5',480,480,240]].map(([id,name,w,h,r])=>({id,name,w,h,r}));
 let dev=BANDS.find(b=>b.id===S.dev)||BANDS[0];const own=()=>dev.w===336&&dev.h===480,round=()=>dev.r*2===dev.w&&dev.w===dev.h,tall=()=>dev.h/dev.w>2;
-// Tall bands. m: from this height down, move by this much; st: stacked clock [top, digit height]; im: stretch pictures; bg: move parts of the background; panes: glass
+// Tall bands. m: from this height down, move by this much; st: stacked clock [top, digit height]; bg: move parts of the background; panes: glass
 const TALL={
+ cookie:{m:[[0,192]],bg:[[0,440,192,632]]},
+ orbits:{m:[[0,172]]},
+ ring:{m:[[0,172]]},
+ field:{m:[[0,172]],bg:[[0,480,172,652]]},
+ halo:{m:[[0,172]],bg:[[0,480,172,652]]},
+ analog:{m:[[0,172]],bg:[[0,480,172,652]]},
+ heritage:{m:[[0,172]],bg:[[0,480,172,652]]},
+ carbon:{m:[[0,172]],bg:[[0,480,172,652]]},
+ lcd:{},
  cat:{st:[96,120],m:[[0,0],[120,250],[190,244]]},
  phosphor:{st:[156,108],m:[[0,76],[50,120],[205,228]],bg:[[50,200,126,422],[204,300,432,528]]},
- neon:{im:{h:1.25,m:1.25},m:[[0,92],[200,153],[420,215]]},
- hexhud:{im:{h:1.46,m:1.46},m:[[0,126],[82,133],[160,172],[210,195],[330,224]],bg:[[0,80,126,206],[80,310,206,540],[330,480,554,704]]},
- mission:{im:{d:1.5},m:[[0,120],[90,126],[130,146],[170,168],[240,205]]},
+ neon:{},
+ hexhud:{},
+ mission:{},
  quad:{st:[96,112],m:[[0,0],[130,228],[165,232]],bg:[[165,480,397,712]]},
  ridge:{st:[100,130],m:[[0,0],[130,268],[150,244],[440,262]]},
  tictac:{m:[[0,96],[100,146],[430,186]]},
  daily:{st:[116,120],m:[[0,0],[170,220],[230,214]]},
- pastel:{im:{h:1.45,m:1.45},m:[[0,92],[190,168],[380,228]]},
- dots:{m:[[0,120],[120,130],[280,176]]},
- flip:{im:{d:1.35},m:[[0,90],[110,115],[240,160],[310,185],[420,226]],bg:[[18,218,98,368],[218,418,368,638]]},
- nixie:{m:[[0,90],[220,136],[430,172]]},
- liquid:{tiles:[[90,290],[392,290]],m:[[0,72],[200,166],[430,252]]},
+ pastel:{},
+ dots:{},
+ flip:{},
+ nixie:{},
+ liquid:{tiles:[[120,206],[336,206]],glass:[[20,584,140,104,34],[176,584,140,104,34]]},
  glass:{st:[156,104],m:[[0,0],[200,206],[320,180]],panes:[[20,120,296,336,44],[20,500,140,104,34],[176,500,140,104,34]]},
  console:{st:[152,104],m:[[0,70],[130,276],[340,256]]},
  instrument:{m:[[0,112],[80,172],[400,236]],bg:[[80,400,252,572]]},
  rings:{st:[152,100],m:[[0,74],[165,226]]},
  perimeter:{m:[[0,172]]},
- numerals:{im:{h:1.28,m:1.28},m:[[0,96],[240,164]]},
+ numerals:{},
  modules:{st:[132,84],m:[[0,60],[96,230]],bg:[[98,480,328,710]]},
  math:{m:[[0,96],[100,140],[205,156],[235,176],[340,190]]},
  pet:{m:[[0,96],[110,146],[315,184],[375,214]]},
- horizon:{im:{s:1.3},m:[[0,66],[85,74],[125,86],[170,104]]},
- photo:{im:{s:1.3},m:[[0,200],[350,208],[390,220],[430,238]]},
- blocks:{im:{h:1.2,m:1.2},m:[[0,108],[230,146],[410,182]]},
+ horizon:{},
+ photo:{},
+ blocks:{},
  calculator:{m:[[0,96],[30,114],[100,128],[170,146],[245,164],[320,182],[390,200]]},
  world:{st:[96,88],m:[[0,0],[90,210],[130,214]]},
  breathe:{st:[92,88],m:[[0,0],[95,200],[390,212]]},
- words:{im:{},m:[[0,130],[165,154],[240,178],[390,206]]},
+ words:{m:[[0,120],[165,144],[240,168],[390,150]]},
  minimal:{st:[216,150],m:[[0,0],[270,306]]},
- bold:{im:{h:1.5,m:1.5},m:[[0,66],[215,154],[410,236]]},aurora:{im:{h:1.5,m:1.5},m:[[0,66],[215,154],[410,236]]},
+ bold:{},
+ aurora:{},
  timetable:{st:[110,84],m:[[0,0],[85,222],[125,224]]},
  countdown:{st:[110,84],m:[[0,0],[120,200],[335,210]],panes:[[22,328,292,196,46],[22,550,292,52,26]]},
  calendar:{st:[110,84],m:[[0,0],[90,220]]},
- activity:{im:{s:1.3},m:[[0,120],[80,128],[120,140],[170,145],[230,165],[330,182]]},
+ activity:{},
  moon:{st:[326,110],m:[[0,56],[340,250]]},
  year:{st:[100,84],m:[[0,0],[120,192],[390,206]]},
- terminal:{m:[[0,112],[100,132],[150,152],[190,172],[230,192],[280,212],[320,232]]},
+ terminal:{},
  weather:{st:[152,98],m:[[0,76],[370,262]]},
  notepad:{st:[100,84],m:[[0,0],[90,212],[150,216],[430,236]]}};
 const DIAL=['carbon','heritage','analog','halo','ring','field','orbits'];
@@ -129,12 +139,11 @@ const wallBox=id=>{const {w,h}=dev;if(tall())return{k:.9,x:Math.round((w-302.4)/
 // redraw every picture at the size this screen needs; full-screen ones are carried out to the edges
 function refit(id,im,g){const {w,h}=dev,full={},fx={},wall=F(id).cat==='Wallpaper',q=wall?wallBox(id):g,out={},R=v=>Math.max(1,Math.round(v));let fy;
  for(const n in im){const c=im[n],hi=c.hi||1,cw=c.width/hi,ch=c.height/hi,t=g.t,pre=n.match(/^([a-z]+)\d+$/)?.[1];
-  if(c.tall){full[n]=1;out[n]=canvas(w,h,x=>{x.fillStyle='#000';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(c,0,g.y,w,c.height*g.k)});continue}
+  if(c.tall){full[n]=1;out[n]=canvas(w,h,x=>{x.fillStyle='#000';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(c,0,g.y-(c.bleed||0)*g.k,w,c.height*g.k)});continue}
   if(t?.st&&pre==='c'&&c.up){const f=t.st[1]/c.up*g.k;out[n]=canvas(R(cw*f),R(ch*f),x=>{x.imageSmoothingQuality='high';x.drawImage(c,0,0,cw*f,ch*f)});continue}
-  if(t?.im?.[pre]&&/^[a-z]\d$/.test(n)){const v=t.im[pre];out[n]=canvas(R(cw*g.k),R(ch*g.k*v),x=>{x.imageSmoothingQuality='high';x.drawImage(c,0,0,cw*g.k,ch*g.k*v)});continue}
   const slices=(x,src,q)=>{x.imageSmoothingQuality='high';for(const [a,b,A,B]of t.bg)x.drawImage(src,0,a*q,336*q,(b-a)*q,0,g.y+A*g.k,w,(B-A)*g.k)};
   const spread=(x,X,Y,kk,H)=>{x.imageSmoothingQuality='high';const W=cw*kk,T=ch*kk;if(X>0){x.drawImage(c,0,0,1,ch,0,Y,X+1,T);x.drawImage(c,cw-1,0,1,ch,X+W-1,Y,w-X-W+1,T)}x.drawImage(c,X,Y,W,T);if(Y>0)x.drawImage(x.canvas,0,Math.ceil(Y)+1,w,1,0,0,w,Math.ceil(Y)+1);const b=Math.floor(Y+T);if(b<H)x.drawImage(x.canvas,0,b-2,w,1,0,b-1,w,H-b+1)};
-  if(cw===336&&ch===480){full[n]=1;const cover=['photo','horizon','liquid','pastel'].includes(id);out[n]=canvas(w,h,x=>{if(cover){const kk=Math.max(w/336,h/480);x.imageSmoothingQuality='high';x.drawImage(c,(w-336*kk)/2,(h-480*kk)*.6,336*kk,480*kk)}else if(t?.bg&&!c.raw){for(let Y=0;Y<h;Y+=6)x.drawImage(c,0,0,336,6,0,Y,w,6);slices(x,c,1);crush(x.canvas)}else if(c.raw){const kk=Math.max(w/336,h/480),base=canvas(w,h,y=>{y.imageSmoothingQuality='high';y.drawImage(c.raw,(w-336*kk)/2,(h-480*kk)/2,336*kk,480*kk)});x.drawImage(base,0,0);if(t?.bg&&c.panes[0]?.[3]===480){slices(x,canvas(672,960,y=>c.fn(y,null,0,0,672,960)),2);crush(x.canvas);return}for(const [X,Y,W,T,r]of t?.panes||c.panes)(c.fn||frost)(x,base,q.x+X*q.k,q.y+Y*q.k,W*q.k,T*q.k,r*q.k);crush(x.canvas)}else spread(x,q.x,q.y,q.k,h)})}
+  if(cw===336&&ch===480){full[n]=1;const cover=['photo','horizon','liquid','pastel'].includes(id);out[n]=canvas(w,h,x=>{if(cover){const kk=Math.max(w/336,h/480);x.imageSmoothingQuality='high';x.drawImage(c,(w-336*kk)/2,(h-480*kk)*.6,336*kk,480*kk);if(t?.glass){const b=canvas(w,h,y=>y.drawImage(x.canvas,0,0));for(const [X,Y,W,T,r]of t.glass)clearPane(x,b,X*g.k,g.y+Y*g.k,W*g.k,T*g.k,r*g.k);crush(x.canvas)}}else if(t?.bg&&!c.raw){for(let Y=0;Y<h;Y+=6)x.drawImage(c,0,0,336,6,0,Y,w,6);slices(x,c,1);crush(x.canvas)}else if(c.raw){const kk=Math.max(w/336,h/480),base=canvas(w,h,y=>{y.imageSmoothingQuality='high';y.drawImage(c.raw,(w-336*kk)/2,(h-480*kk)/2,336*kk,480*kk)});x.drawImage(base,0,0);if(t?.bg&&c.panes[0]?.[3]===480){slices(x,canvas(672,960,y=>c.fn(y,null,0,0,672,960)),2);crush(x.canvas);return}for(const [X,Y,W,T,r]of t?.panes||c.panes)(c.fn||frost)(x,base,q.x+X*q.k,q.y+Y*q.k,W*q.k,T*q.k,r*q.k);crush(x.canvas)}else spread(x,q.x,q.y,q.k,h)})}
   else if(cw===336&&!tall()){fx[n]=1;out[n]=canvas(w,R(ch*g.k),x=>spread(x,g.x,0,g.k,R(ch*g.k)))}
   else out[n]=canvas(R(cw*g.k),R(ch*g.k),x=>{x.imageSmoothingQuality='high';x.drawImage(c,0,0,cw*g.k,ch*g.k)})}
  return{im:out,full,fx,fy}}
@@ -210,17 +219,17 @@ function config(id){const c={},f=F(id);if(id==='pet')Object.assign(c,{name:line(
  if(id==='cookie')c.dot=parseInt(mix(accent(id),'#ff6b4a',.75).slice(1),16);if(id==='pastel'||id==='cookie'){const a=accent(id);c.tone=parseInt(mix(a,'#000000',.62).slice(1),16);c.ink=parseInt(mix(a,'#ffffff',.7).slice(1),16)}
  if(id==='math')c.level=opt(id,'level',1);
  if(id==='timetable')c.week=week().map(t=>lessons(t)[0]);return c}
-function make(id,notes){const f=F(id),a=accent(id),c=config(id),g=place(id);let im={};HI=g?.t?.st?3:1;const gw=ART[id]?.(im,a,c,photo);if(c.top)topIcons(im,c.top);if(gw){if(gw.off){c.off=gw.off;delete gw.off}c.gw=gw}let fit1;if(g){if(g.t?.st)c.up=im.c48.up;if(id==='perimeter'&&round())c.near=1;fit1=refit(id,im,g);im=fit1.im}if(id==='liquid')glassTiles(im,g);if(id==='weather')weatherPics(im,c);if(f.cat==='Wallpaper'){const l=layers(id);Object.assign(im,l.im);Object.assign(c,l.c)}let s=`local CFG=${lu(c).replace(/\}$/,(Object.keys(c).length?',':'')+`accent=0x${a.slice(1)}}`)}\n`,n=0;
+function make(id,notes){const f=F(id),a=accent(id),c=config(id),g=place(id);let im={};HI=g?.t?.st?3:1;const gw=ART[id]?.(im,a,c,photo);if(c.top)topIcons(im,c.top);if(gw){if(gw.off){c.off=gw.off;delete gw.off}c.gw=gw}let fit1;const tl=g?.t&&PART[id+'_tall'];if(tl){TALLART[id]?.(im,a,c,photo);tallIcons(im,TINT[id]||a)}if(g){if(g.t?.st)c.up=im.c48.up;if(id==='perimeter'&&(round()||tall()))c.near=1;fit1=refit(id,im,g);im=fit1.im}if(id==='liquid')glassTiles(im,g);if(id==='weather')weatherPics(im,c);if(f.cat==='Wallpaper'){const l=layers(id);Object.assign(im,l.im);Object.assign(c,l.c)}let s=`local CFG=${lu(c).replace(/\}$/,(Object.keys(c).length?',':'')+`accent=0x${a.slice(1)}}`)}\n`,n=0;
  notes=id==='notepad';if(notes&&used().length){L=layout(used(),nsize(),S.plain);n=1;let h=0;for(const x of L.pages.join('\f')+L.size)h=(Math.imul(h,31)+x.charCodeAt(0))>>>0;
   s+=`local IDX={id="${h}",size=${L.size},lh=${L.lh},rows=${L.rows},total=${L.pages.length},fill=0x${mix(a,'#000000',.4).slice(1)},notes=${lu(L.list)}}\nlocal PAGES={\n${L.pages.map(q).join(',\n')}}\n`}
- const body=PART.core+(n?PART.notes:'')+PART[id]+PART.main+PART.tick;s+=g?adapt(body,g,fit1):body;return{lua:s,im}}
+ const body=PART.core+(n?PART.notes:'')+(tl?(tl.includes('face0')?PART[id]+'local face0 = face\n':'')+PART.tallkit+tl:PART[id])+PART.main+PART.tick;s+=g?adapt(body,g,fit1):body;return{lua:s,im}}
 // ---- running that same Lua here (fengari + the Band Face Viewer layer), so previews are the real thing
-function start(cv,id,{notes=false,off=0,loop=0}={}){const {w:SW,h:SH}=dev;if(cv.width!==SW||cv.height!==SH){cv.width=SW;cv.height=SH}const c=cv.getContext('2d',{willReadFrequently:true}),{lua:src,im}=make(id,notes),mem=new Map(),hex=v=>'#'+(v>>>0&0xffffff).toString(16).padStart(6,'0'),get=s=>typeof s==='string'?im[s.split('/').pop().replace(/\.png$/,'')]:undefined,fnt=(s,w)=>`${w} ${s*.97}px UI`,box=(x,y,w,h,r)=>{r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.roundRect(x,y,w,h,r)};
+function start(cv,id,{notes=false,off=0,loop=0,real=null}={}){const {w:SW,h:SH}=dev;if(cv.width!==SW||cv.height!==SH){cv.width=SW;cv.height=SH}const c=cv.getContext('2d',{willReadFrequently:true}),{lua:src,im}=make(id,notes),mem=new Map(),hex=v=>'#'+(v>>>0&0xffffff).toString(16).padStart(6,'0'),get=s=>typeof s==='string'?im[s.split('/').pop().replace(/\.png$/,'')]:undefined,fnt=(s,w)=>`${w} ${s*.97}px UI`,box=(x,y,w,h,r)=>{r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.roundRect(x,y,w,h,r)};
  const H={scriptPath:'/f/',screenW:SW,screenH:SH,log:(l,m)=>{if(l==='error'||l==='print')(start.errors??=[]).push(id+': '+m)},hasImg:s=>!!get(s),imgW:s=>get(s)?.width??0,imgH:s=>get(s)?.height??0,measure:(s,z,w)=>{c.font=fnt(z,w);return c.measureText(s).width},
   clear(){c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.fillStyle='#000';c.fillRect(0,0,SW,SH)},rect(x,y,w,h,f,a,r){if(a>0){c.globalAlpha=a;c.fillStyle=hex(f);box(x,y,w,h,r);c.fill();c.globalAlpha=1}},
   text(s,x,y,w,f,z,wt,al,a){c.globalAlpha=a;c.fillStyle=hex(f);c.font=fnt(z,wt);c.textBaseline='top';c.textAlign='left';s.split('\n').forEach((l,i)=>c.fillText(l,x,y+i*z*1.2+z*.16));c.globalAlpha=1},
   img(s,x,y){const m=get(s);if(m)c.drawImage(m,x,y)},clip(x,y,w,h,r){c.save();box(x,y,w,h,r);c.clip()},unclip:()=>c.restore(),mark(){},longpress(){},
-  data:n=>({healthStepCount:6240,healthHeartRate:72,systemStatusBattery:76,weatherCurrentTemperature:18,weatherTodayTemperatureMax:21,weatherTodayTemperatureMin:12,weatherCurrentWeather:start.sky??0,weatherCurrentHumidity:55,weatherCurrentUVIndex:3,weatherCurrentAirQualityIndex:42})[n],load:p=>mem.get(p),store(p,d){mem.set(p,d)}};
+  data:n=>real?real[n]:({...start.sun,healthStepCount:6240,healthHeartRate:72,systemStatusBattery:76,weatherCurrentTemperature:18,weatherTodayTemperatureMax:21,weatherTodayTemperatureMin:12,weatherCurrentWeather:start.sky??0,weatherCurrentHumidity:55,weatherCurrentUVIndex:3,weatherCurrentAirQualityIndex:42})[n],load:p=>mem.get(p),store(p,d){mem.set(p,d)}};
  const {lua,lauxlib,lualib,interop,to_luastring:u}=fengari,S1=lauxlib.luaL_newstate();lualib.luaL_openlibs(S1);lauxlib.luaL_requiref(S1,u('js'),interop.luaopen_js,1);lua.lua_pop(S1,1);window.__band=H;
  if(lauxlib.luaL_loadbuffer(S1,u($('shim').textContent),null,u('=shim'))||lua.lua_pcall(S1,0,0,0))throw Error(lua.lua_tojsstring(S1,-1));
  H.run(`local _d=os.date os.date=function(f,t) return _d(f,(t or os.time())+${Math.round(off)}) end `+src,id);
@@ -231,7 +240,7 @@ const HEAVY=id=>F(id).cat==='Wallpaper'||['liquid','glass','numerals','weather']
  if(D.layers){await Promise.all(D.layers.map(async l=>{if(l.src)l.img=await get(l.src);delete l.src}));for(const l of D.layers)if(l.like!=null)l.img=D.layers[l.like].img;if(D.bg)D.bg=await get(D.bg)}else await Promise.all(Object.keys(D).map(async k=>D[k]=await get(D[k])));FRAMES[id]=D;delete WALL[id]};
 const at=(h,m=9)=>{const n=new Date(),d=new Date(n);d.setHours(h,m,30,0);return(d-n)/1000};
 function still(id,w){const c=canvas(dev.w,dev.h,()=>{});const r=start(c,id,{off:at(10)}),n=performance.now();r.H.tick(n+1100);if(id==='tictac'){const g=place(id)||{k:1,x:0,y:0};let t=n+1100;for(const [x,y]of[[168,265],[68,372],[268,160]]){r.H.pointer('down',g.x+x*g.k,g.y+y*g.k,t);r.H.pointer('up',g.x+x*g.k,g.y+y*g.k,t+40);for(let i=0;i<14;i++)r.H.tick(t+=60)}}r.H.render(false);r.stop();return w?canvas(w,Math.round(w*dev.h/dev.w),x=>{x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,Math.round(w*dev.h/dev.w))}):c}
-const thumb=id=>S.th[id]||(S.o[id]&&F(id).cat!=='Wallpaper'&&(!HEAVY(id)||FRAMES[id])?S.th[id]=still(id,204).toDataURL('image/png'):`t/${dev.w}x${dev.h}/${id}.webp`);
+const thumb=id=>S.th[id]||(S.o[id]&&F(id).cat!=='Wallpaper'&&(!HEAVY(id)||FRAMES[id])?S.th[id]=still(id,204).toDataURL('image/png'):`t/${dev.w===480?'466x466':dev.w+'x'+dev.h}/${id}.webp`);
 // ---- glass: a lens-shaped displacement map bends whatever scrolls behind the control
 let gn=0;function lens(g){let t,k=g.dataset.k||(g.dataset.k='g'+gn++);const calm=()=>g.style.backdropFilter='';
  const set=()=>{const w=g.offsetWidth,h=g.offsetHeight;if(!w||S.flat)return calm();const r=Math.min(parseFloat(getComputedStyle(g).borderRadius)||h/2,h/2,w/2),b=Math.min(20,h/2.4);
@@ -254,9 +263,9 @@ const shelf=(t,l)=>{const s=$('shelves');s.append(el('h2','',t));const r=el('div
 function searchFaces(){const k=$('fq').value.trim().toLowerCase(),s=$('shelves');$('hero').hidden=!!k;if(!k){shelves();return}s.textContent='';const hits=FACES.filter(f=>(f.name+' '+f.cat+' '+catName(f.cat)+' '+f.desc).toLowerCase().includes(k));const g=el('div','grid');hits.forEach(f=>g.append(card(f)));s.append(hits.length?g:el('div','empty','No faces match your search.'))}
 let cat='';function chips(){const c=$('cats');c.textContent='';for(const [t,k]of[['All',''],...SHELF]){const b=el('button','',t);b.setAttribute('aria-pressed',k===cat);b.onclick=()=>{cat=k;[...c.children].forEach(x=>x.setAttribute('aria-pressed',x===b));c.scrollTo({left:b.offsetLeft-c.clientWidth/2+b.offsetWidth/2,behavior:'smooth'});$('fq').value='';shelves(true)};c.append(b)}}
 function shelves(fresh){if($('fq')&&$('fq').value.trim())return searchFaces();$('hero').hidden=!!cat;if(cat){const s=$('shelves'),g=el('div','grid');s.textContent='';FACES.filter(f=>f.cat===cat).forEach((f,i)=>{const c=card(f);if(fresh===true){c.classList.add('in');c.style.setProperty('--i',i)}g.append(c)});s.append(g);return}const y=$('t1').firstElementChild,k=y.scrollTop;$('shelves').textContent='';$('hi').src=thumb('jupiterwall');for(const [t,c]of SHELF)shelf(t,FACES.filter(f=>f.cat===c));y.scrollTop=k}
-function myBand(){const id=S.mine[0]||'pet',f=F(id)||FACES[0],m=$('mine'),l=[...new Set([...S.mine,...S.fav])].map(F).filter(Boolean);$('nn').textContent=f.name;$('ns').textContent=S.mine.length?'The last face you saved. Tap to change it.':'Our favorite to start with. Tap to try it.';m.textContent='';const r=el('div','row');l.forEach(x=>r.append(card(x)));const g=el('button','ghost',l.length?'Add more from the gallery':'Faces you save or favorite appear here');g.onclick=()=>go(1);r.append(g);m.append(r)}
+function myBand(){const on=DEVICE.now(),id=on||S.mine[0]||'pet',f=on==='other'?{name:DEVICE.title()}:F(id)||FACES[0],m=$('mine'),l=[...new Set([...S.mine,...S.fav])].map(F).filter(Boolean);$('nn').textContent=f.name;$('ns').textContent=on?(on==='other'?'On your band now. It isn’t a Band Studio face, so its picture can’t be shown.':'On your band now. Tap to change it.'):S.mine.length?'The last face you saved. Tap to change it.':'Our favorite to start with. Tap to try it.';m.textContent='';const r=el('div','row');l.forEach(x=>r.append(card(x)));const g=el('button','ghost',l.length?'Add more from the gallery':'Faces you save or favorite appear here');g.onclick=()=>go(1);r.append(g);m.append(r)}
 const openFace=async id=>{try{await ready1(id)}catch(e){return toast(e.message)}face=F(id);$('ds').scrollTop=0;if(base==='detail')detail();else location.hash='face'};
-$('hero').onclick=()=>openFace('jupiterwall');$('fq').oninput=searchFaces;$('now').onclick=()=>openFace(S.mine[0]||'pet');
+$('hero').onclick=()=>openFace('jupiterwall');$('fq').oninput=searchFaces;$('now').onclick=()=>{const n=DEVICE.now();n==='other'?go(1):openFace(n||S.mine[0]||'pet')};
 let when='now';function preview(){live?.stop();live=start($('live'),face.id,{notes:S.incl,loop:face.cat==='Wallpaper'||face.id==='weather'||face.id==='phosphor'?33:100,off:face.id==='weather'&&start.hr!=null?at(Math.floor(start.hr),Math.round(start.hr%1*60)):when==='day'?at(12):when==='night'?at(23):0})}
 let pt;const refresh=()=>{clearTimeout(pt);pt=setTimeout(()=>{delete S.th[face.id];if(base==='detail')preview()},250)};
 {const c=$('live'),p=k=>e=>{const r=c.getBoundingClientRect();live?.H.pointer(k,(e.clientX-r.left)*dev.w/r.width,(e.clientY-r.top)*dev.h/r.height,performance.now());live?.step()};c.onpointerdown=e=>{c.setPointerCapture(e.pointerId);p('down')(e)};c.onpointermove=e=>{if(e.buttons)p('move')(e)};c.onpointerup=c.onpointercancel=p('up')}
@@ -283,13 +292,13 @@ function options(){const o=$('opts'),id=face.id;o.textContent='';
  if(face.opts.includes('accent')){const d=el('div','dots line');dots(d,id);group('Color',d)}}
 function dots(d,id){d.textContent='';for(const [c,n]of COLORS){const b=el('button');b.style.background=c;b.setAttribute('aria-label',n);b.setAttribute('aria-pressed',accent(id)===c);b.onclick=()=>{setO(id,'accent',c);dots(d,id);glow();refresh()};d.append(b)}}
 const glow=()=>$('detail').style.setProperty('--glow',accent(face.id));
-function detail(){$('dn').textContent=face.name;$('dd').textContent=face.desc;glow();heart();options();when='now';preview();detailMore();replay($('live').closest('.band'),'swap')}
+function detail(){DEVICE.button();$('dn').textContent=face.name;$('dd').textContent=face.desc;glow();heart();options();when='now';preview();detailMore();replay($('live').closest('.band'),'swap')}
 function detailMore(){const m=$('more');m.textContent='';FACES.filter(f=>f.cat===face.cat&&f!==face).slice(0,8).forEach(f=>m.append(card(f)));m.scrollLeft=0}
 // ---- choosing the band
 function shape(){const s=document.documentElement.style,f=Math.min(1.24,dev.w/dev.h*480/336);s.setProperty('--ar',dev.w+'/'+dev.h);s.setProperty('--wf',f);s.setProperty('--cr',own()?.19:Math.min(.5,dev.r/dev.w));document.documentElement.classList.toggle('round',round())}
 function pickers(){all('[data-dev]').forEach(e=>e.textContent=dev.name);const d=$('devs');d.textContent='';for(const b of BANDS){const e=el('button','',b.name);e.setAttribute('aria-pressed',b===dev);e.onclick=()=>setDev(b);d.append(e)}
- const l=$('devlist');l.textContent='';for(const b of BANDS){const c=el('button','cell'),i=el('i','mini'),t=el('span','g',b.name),k=el('span','tick');i.style.cssText=`width:${Math.round(34*b.w/b.h)}px;border-radius:${Math.round(34*b.r/b.h)}px`;t.append(el('small','',b.id==='band9pro'?'Clock and notes checked on a real band':`${b.w} × ${b.h}, not tried on a real one yet`));k.innerHTML=b===dev?'<svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>':'';c.append(i,t,k);c.setAttribute('aria-pressed',b===dev);c.onclick=()=>setDev(b);l.append(c)}}
-function setDev(b){if(b===dev)return;dev=b;S.dev=b.id;S.th={};soon();shape();pickers();shelves();myBand();if(hero){hero.stop();hero=null}heroRun();if(base==='detail'){preview();options();detailMore();replay($('live').closest('.band'),'swap')}
+ const l=$('devlist');l.textContent='';for(const b of BANDS){const c=el('button','cell'),i=el('i','mini'),t=el('span','g',b.name),k=el('span','tick');i.style.cssText=`width:${Math.round(34*b.w/b.h)}px;border-radius:${Math.round(34*b.r/b.h)}px`;t.append(el('small','',b.id==='band9pro'?'Tried on a real band':`${b.w} × ${b.h}, not tried on a real one yet`));k.innerHTML=b===dev?'<svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>':'';c.append(i,t,k);c.setAttribute('aria-pressed',b===dev);c.onclick=()=>setDev(b);l.append(c)}}
+function setDev(b){if(!b||b===dev)return;dev=b;S.dev=b.id;S.th={};soon();shape();pickers();shelves();myBand();DEVICE.paint();if(hero){hero.stop();hero=null}heroRun();if(base==='detail'){preview();options();detailMore();replay($('live').closest('.band'),'swap')}
  requestAnimationFrame(()=>{const p=$('devs').querySelector('[aria-pressed=true]');if(p)$('devs').scrollTo({left:p.offsetLeft-$('devs').clientWidth/2+p.offsetWidth/2,behavior:'smooth'})})}
 const replay=(e,c)=>{if(!e)return;e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};
 const heart=()=>{const on=S.fav.includes(face.id),b=$('fav');b.style.color=on?'var(--red)':'';b.firstElementChild.style.fill=on?'currentColor':'';b.setAttribute('aria-pressed',on)};
@@ -299,17 +308,27 @@ async function usePhoto(f){const u=URL.createObjectURL(f);try{const i=await read
 // ---- install
 const bytes=async c=>new Uint8Array(await(await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer()),b64=async b=>{const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
 const wrapZip=(bin,name)=>{const n=new Uint8Array();return zip([['preview/',n],['resources/',n],['resources/manifest.xml',enc(`<?xml version="1.0" encoding="utf-8"?>\n<watchface name="${name}"/>\n`)],['uidmap.map',n],['face.bin',bin]])};
-async function build(id,notes){await ready1(id);const {lua,im}=make(id,notes),files=[['lua/main.lua',enc(lua)]];for(const k in im)files.push([`lua/${k}.png`,await bytes(im[k])]);const pv=still(id).getContext('2d').getImageData(0,0,dev.w,dev.h).data;
- let h=0;for(const [n,b]of files){for(let i=0;i<b.length;i+=3)h=(Math.imul(h,31)+b[i])>>>0;h=(h+n.length)>>>0}return pack(files,String(167300000+h%600000),F(id).name,rle(pv,dev.w,dev.h))}
+const faceNo=id=>{let h=7;for(const c of id)h=h*31+c.charCodeAt(0)>>>0;return 167910000+h%8900*10};
+async function build(id,notes,no){await ready1(id);const {lua,im}=make(id,notes),files=[['lua/main.lua',enc(lua)]];for(const k in im)files.push([`lua/${k}.png`,await bytes(im[k])]);const pv=still(id).getContext('2d').getImageData(0,0,dev.w,dev.h).data;
+ let h=0;for(const [n,b]of files){for(let i=0;i<b.length;i+=3)h=(Math.imul(h,31)+b[i])>>>0;h=(h+n.length)>>>0}return pack(files,no||String(167300000+h%600000),F(id).name,rle(pv,dev.w,dev.h))}
 let last;$('raw').onclick=async()=>{const e=P.save(last[1].replace(/[^\w]+/g,'-').toLowerCase()+'-'+dev.id+'.face','application/octet-stream',await b64(new Blob([last[0]])));$('dm').className=e?'err':'';$('dm').textContent=e||'Saved to Downloads. Open it with Gadgetbridge and tap Install.'};
+const mine=id=>{S.mine=[id,...S.mine.filter(x=>x!==id)].slice(0,12);store()};
+function done(title,text,o={}){$('dt').textContent=title;$('dm').textContent=text;$('dm').className=o.err?'err':'';$('steps').hidden=!o.steps;$('dstop').hidden=!o.stop;$('dagain').hidden=!o.again;$('dother').hidden=!o.other;$('dok').hidden=!!(o.err||o.steps);$('dagain').onclick=()=>{history.back();setTimeout(o.again,350)};$('dother').onclick=o.other;if(location.hash!=='#done')location.hash='done'}
+// the long way round, for when the band can't be reached directly
 async function deliver(bin,name,id){last=[bin,name];$('rawb').hidden=dev.id==='band9pro';let err='';try{err=P.save('band-face.zip','application/zip',await b64(wrapZip(bin,name)))}catch(e){err=String(e)}
- $('dt').textContent=err?'Couldn’t save the face':`${name} is ready`;$('dm').textContent=err||(bin.length>5e5?`It’s ${fmt(Math.round(bin.length/1024))} KB, which is large. If it won’t install, ${id&&F(id).cat==='Wallpaper'?'turn off Motion':id==='notepad'?'include fewer notes':'tell me which face it was'}.`:'Mi Fitness sends it to your band.');$('dm').className=err?'err':'';$('steps').hidden=!!err;if(!err&&id){S.mine=[id,...S.mine.filter(x=>x!==id)].slice(0,12);store()}location.hash='done'}
-$('get').onclick=async()=>{const b=$('get');b.disabled=true;b.textContent='Preparing…';await new Promise(r=>setTimeout(r,30));try{await deliver(await build(face.id,S.incl),face.name,face.id)}catch(e){toast('Something went wrong: '+e.message)}b.disabled=false;b.textContent='Install on band'};
-$('up').onclick=()=>{if(!P.uploader()){$('dm').className='err';$('dm').textContent='The uploader couldn’t be opened directly. Open Mi Fitness and look for “Local watchface uploader”.'}};
+ if(!err&&id)mine(id);done(err?'Couldn’t save the face':'Install with Mi Fitness',err||'The face is saved in Downloads as band-face.zip.',{err,steps:!err})}
+const getText=t=>{$('get').firstElementChild.textContent=t},getBar=p=>$('get').style.setProperty('--done',p);
+async function install(id,name,file){const b=$('get');if(b.disabled)return;b.disabled=true;b.classList.add('busy');getText('Preparing…');await new Promise(r=>setTimeout(r,30));let bin=file;
+ try{if(!P?.link){await deliver(bin||await build(id),name,id);return}
+  const r=await DEVICE.send(id,file,(p,t)=>{getText(t||`Sending ${Math.round(p*100)}%`);getBar(p)});if(r==='setup')return;if(id)mine(id);myBand();done(`${name} is on your band`,r?'You can switch faces any time on My Device.':'It’s installed. Hold the screen on your band to choose it.')}
+ catch(e){const other=async()=>{try{await deliver(bin||await build(id),name,id)}catch(x){toast(x.message)}};done('Not installed',e.message,{err:1,stop:e.busy,again:()=>install(id,name,file),other})}
+ finally{b.disabled=false;b.classList.remove('busy');getBar(0);DEVICE.button()}}
+$('get').onclick=()=>install(face.id,face.name);$('dok').onclick=()=>history.back();$('dstop').onclick=()=>P.settings('mi');
+$('up').onclick=()=>{DEVICE.hangUp();if(!P.uploader()){$('dm').className='err';$('dm').textContent='The uploader couldn’t be opened directly. Open Mi Fitness and look for “Local watchface uploader”.'}};
 $('mi').onclick=()=>{if(!P.openMiFitness()){$('dm').className='err';$('dm').textContent='Couldn’t open Mi Fitness. Open it from your home screen.'}};
-$('c-mi').onclick=()=>{if(!P?.openMiFitness())toast('Couldn’t open Mi Fitness')};
+$('c-mi').onclick=()=>{DEVICE.hangUp();if(!P?.openMiFitness())toast('Couldn’t open Mi Fitness')};
 $('c-file').onclick=()=>pick('*/*',async f=>{const u=new Uint8Array(await f.arrayBuffer()),d=new DataView(u.buffer);if(u.length<300||d.getUint32(0,true)!==0x1234a55a)return toast('That isn’t a .face file');const p=d.getUint32(32,true),w=p+8<u.length?d.getUint16(p+4,true):0,h=p+8<u.length?d.getUint16(p+6,true):0;
- if(w!==dev.w||h!==dev.h)return toast(`That face isn’t made for ${dev.name}`);const n=new TextDecoder().decode(u.subarray(0x68,0xa8)).replace(/\0.*$/s,'').replace(/[^\w .+-]/g,'').trim()||'Watch face';deliver(u,n)});
+ if(w!==dev.w||h!==dev.h)return toast(`That face isn’t made for ${dev.name}`);const n=new TextDecoder().decode(u.subarray(0x68,0xa8)).replace(/\0.*$/s,'').replace(/[^\w .+-]/g,'').trim()||'Watch face';toast('Sending '+n);install(null,n,u)});
 $('devpill').onclick=()=>$('c-band').click();shape();pickers();chips();
 $('c-web').onclick=()=>P?.web?.();
 // ---- notes
@@ -332,19 +351,24 @@ $('exp').onclick=async()=>{store();const e=P.save('band-studio-backup.json','app
 $('res').onclick=()=>pick('*/*',async f=>{try{const d=JSON.parse(await text(f));if(!Array.isArray(d.notes))throw 0;const have=new Set(S.notes.map(n=>n.title+'\n'+n.body)),add=d.notes.filter(n=>typeof n.title==='string'&&typeof n.body==='string'&&!have.has(n.title+'\n'+n.body)).map(n=>({title:n.title,body:n.body,off:!!n.off}));S.notes.push(...add);if(d.o&&typeof d.o==='object')S.o={...d.o,...S.o};store();shelves();myBand();toast(add.length===1?'1 note restored':`${add.length} notes restored`)}catch{toast('That isn’t a Band Studio backup')}});
 $('about').onclick=()=>{$('lic').textContent=$('lict').textContent;location.hash='lic'};
 let subp='read';for(const k of['band','look','backup','about'])$('c-'+k).onclick=()=>{subp=k;$('sh').textContent={band:'Your Band',look:'Appearance',backup:'Backup',about:'About'}[k];all('[data-s]').forEach(e=>e.hidden=e.dataset.s!==k);$('sub').querySelector('.scroll').scrollTop=0;location.hash='sub'};
+// ---- choices open in the app's own sheet, so they always match its look
+let after;function sheet(title,...nodes){$('pt').textContent=title;const b=$('pbd');b.textContent='';b.append(...nodes);location.hash='pick'}
+const shut=f=>{after=f;history.back()};
+function choose(title,list,val,set){const l=el('div','list');for(const[v,t]of list){const c=el('button','cell'),k=el('span','tick');c.append(el('span','g',t),k);if(String(v)===String(val))k.innerHTML='<svg viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></svg>';c.setAttribute('aria-pressed',String(v)===String(val));c.onclick=()=>shut(()=>set(v));l.append(c)}sheet(title,l);requestAnimationFrame(()=>l.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'center'}))}
+document.addEventListener('click',e=>{const c=e.target.closest?.('.cell'),q=c?.querySelector('select');if(!q||q.disabled)return;e.preventDefault();choose(c.firstElementChild.firstChild?.textContent||'',[...q.options].map(o=>[o.value,o.textContent]),q.value,v=>{q.value=v;q.dispatchEvent(new Event('change'))})});
 // ---- navigation
 const pager=$('pager');
-function mark(t){if(t===tab)return;tab=t;all('#tabs button').forEach((b,i)=>b.setAttribute('aria-current',i===t?'page':'false'));heroRun()}
+function mark(t){if(t===tab)return;tab=t;DEVICE.seen(t===2);all('#tabs button').forEach((b,i)=>b.setAttribute('aria-current',i===t?'page':'false'));heroRun()}
 const go=(t,jump)=>pager.scrollTo({left:t*pager.clientWidth,behavior:jump?'instant':'smooth'});
 pager.addEventListener('scroll',()=>{const x=pager.scrollLeft/(pager.clientWidth||1);$('blob').style.transform=`translateX(${x*104}px)`;mark(Math.round(x))},{passive:true});
 let pw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==pw){pw=innerWidth;go(tab,true)}});
-function heroRun(){const on=tab===0&&base==='root'&&!document.hidden,id=S.mine[0]||'pet';if(hero&&(!on||hero.id!==id)){hero.stop();hero=null}if(on&&!hero&&HEAVY(id)&&!FRAMES[id]){ready1(id).then(heroRun,()=>{});return}if(on&&!hero){hero=start($('hc'),id,{loop:F(id).cat==='Wallpaper'||id==='weather'?33:250});hero.id=id}}
-function route(){const h=location.hash.slice(1),was=base;if(h==='face')base='detail';else if(h==='edit'||h==='look')base=S.notes[cur]?'edit':'root';else if(h==='sub'||h==='lic')base='sub';else if(h!=='done')base='root';
- $('detail').classList.toggle('on',base==='detail');$('edit').classList.toggle('on',base==='edit');$('sub').classList.toggle('on',base==='sub');$('root').classList.toggle('back',base!=='root');$('look').hidden=h!=='look';$('done').hidden=h!=='done';$('licv').hidden=h!=='lic';
+function heroRun(){const on=tab===0&&base==='root'&&!document.hidden,id=DEVICE.now()||S.mine[0]||'pet';if(hero&&(!on||hero.id!==id)){hero.stop();hero=null}if(on&&!hero&&id==='other'){DEVICE.plain($('hc'));hero={id,stop(){}};return}if(on&&!hero&&HEAVY(id)&&!FRAMES[id]){ready1(id).then(heroRun,()=>{});return}if(on&&!hero){hero=start($('hc'),id,{real:DEVICE.now()?DEVICE.real():null,loop:F(id).cat==='Wallpaper'||id==='weather'?33:250});hero.id=id}}
+function route(){const h=location.hash.slice(1),was=base;if(h==='pick'){$('pick').hidden=false;return}if(!$('pick').hidden){$('pick').hidden=true;const f=after;after=null;f?.()}if(h==='setup')base='setup';else if(h==='face')base='detail';else if(h==='edit'||h==='look')base=S.notes[cur]?'edit':'root';else if(h==='sub'||h==='lic')base='sub';else if(h!=='done')base='root';
+ $('detail').classList.toggle('on',base==='detail');$('edit').classList.toggle('on',base==='edit');$('sub').classList.toggle('on',base==='sub');$('setup').classList.toggle('on',base==='setup');$('root').classList.toggle('back',base!=='root');$('look').hidden=h!=='look';$('done').hidden=h!=='done';$('licv').hidden=h!=='lic';
  if(base==='detail'&&was!=='detail')detail();if(base!=='detail'&&live){live.stop();live=null}if(base==='root'&&was!=='root'){store();notes();shelves();myBand()}heroRun()}
 all('#tabs button').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(t===tab)$('t'+t).firstElementChild.scrollTo({top:0,behavior:'smooth'});else go(t)});all('[data-back]').forEach(b=>b.onclick=()=>history.back());all('.veil').forEach(v=>v.onclick=e=>{if(e.target===v)history.back()});
 addEventListener('pointerdown',e=>{if(e.target.closest?.('button,.sw,select'))P?.haptic?.()},{passive:true});
 addEventListener('hashchange',route);document.addEventListener('visibilitychange',()=>{if(document.hidden)store();heroRun()});
 window.takeShared=()=>{const t=P?.shared();if(t){face=F('notepad');location.hash='face';addNote(t.trim().split('\n')[0].slice(0,40),t)}};
 window.studio={FACES,BANDS,setDev,ready1,build,still,start,make};
-(async()=>{if(location.hash)history.replaceState(null,'',location.pathname);theme();await Promise.all(['300 20px UI','400 20px UI','600 20px UI','700 20px UI','800 20px UI'].map(f=>document.fonts.load(f,'38'.includes(f[0])?'0':'Aș0'))).catch(()=>{});try{const p=localStorage.getItem('band-photo');if(p)photo=await readPhoto(p)}catch{}tab=-1;mark(0);notes();shelves();myBand();takeShared();window.ready=1})();
+(async()=>{if(location.hash)history.replaceState(null,'',location.pathname);theme();await Promise.all(['300 20px UI','400 20px UI','600 20px UI','700 20px UI','800 20px UI'].map(f=>document.fonts.load(f,'38'.includes(f[0])?'0':'Aș0'))).catch(()=>{});try{const p=localStorage.getItem('band-photo');if(p)photo=await readPhoto(p)}catch{}tab=-1;mark(0);notes();shelves();myBand();takeShared();DEVICE.start();window.ready=1})();

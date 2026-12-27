@@ -384,7 +384,7 @@ local function face()
   local ba, st = gauge(20,"b"), gauge(242,"s")
   watch("systemStatusBattery", function(v) v=math.max(0,math.min(100,v)) ba(v/100, tostring(v)) end)
   watch("healthStepCount", function(v) st(v/CFG.goal, v>=10000 and (v//1000).."k" or v>=1000 and string.format("%.1fk",v/1000) or tostring(v)) end)
-  local V, hour, minute, icon = {}, 12, 0, nil
+  local V, hour, minute, icon, SUN = {}, 12, 0, nil, {}
   local function draw()
     local y,mo,d = today() local t = hour*60+minute
     local doy = civil(y,mo,d)-civil(y,1,1) -- sunrise and sunset from the sun's height on this day
@@ -392,7 +392,16 @@ local function face()
     local c0 = math.max(-1, math.min(1, -math.tan(CFG.lat*0.0174533)*math.tan(dec)-0.0145))
     local len = 2*math.acos(c0)*229.183
     local noon = CFG.noon+((CFG.lat>0)==(mo>=4 and mo<=10) and CFG.dst or 0)
-    local rise, set = noon-len/2, noon+len/2
+    local rise, set = noon-len/2, noon+len/2 -- only until the band has its own times
+    if SUN[1] and SUN[2] and SUN[3] and SUN[4] then
+      local r, s = SUN[1]*60+SUN[2], SUN[3]*60+SUN[4]
+      local off = CFG.std+((CFG.lat>0)==(mo>=4 and mo<=10) and CFG.dst or 0)
+      -- firmware may give these in UTC: local midday tells the two apart
+      local function gap(x) local g=math.abs((x-noon)%1440) return math.min(g, 1440-g) end
+      local s2 = s<r and s+1440 or s
+      if gap((r+s2)/2+off)<35 and gap((r+s2)/2+off)<gap((r+s2)/2) then r, s = (r+off)%1440, (s+off)%1440 end
+      if r>0 and s>r and s-r<1440 then rise, set = r, s end
+    end
     local night = t<rise-25 or t>set+25
     local low = not night and (t<rise+35 or t>set-45)
     local c, _, name = V.code, sky(V.code)
@@ -410,7 +419,11 @@ local function face()
     da:set { x=x, text=a } ic:set { x=x+w1+8 } te:set { x=x+w1+50, text=b }
     mid(name_l, name, 20) mid(hl, V.hi and V.lo and "H "..V.hi.."  L "..V.lo or "", 20)
   end
-  weather(function(v) V=v draw() end) draw() step()
+  weather(function(v) V=v draw() end)
+  for i,k in ipairs{"RiseHour","RiseMinute","SetHour","SetMinute"} do -- sunrise and sunset, straight from the band
+    watch("weatherCurrentSun"..k, function(v) SUN[i] = v>=0 and v<(i%2==1 and 24 or 60) and v or nil draw() end)
+  end
+  draw() step()
   if moving then TIMERS[1]=lvgl.Timer { period=33, cb=function() pcall(step) end } end
   return function(h,m) clock(hm(h,m),168,72) if h~=hour or m~=minute then hour,minute=h,m draw() end end
 end
@@ -1247,3 +1260,230 @@ local fine, why = pcall(tick) if not fine then print(why) end
 lvgl.Timer { period=1000, cb=function() pcall(tick) end }
 pageOnPause = function() for _,t in ipairs(TIMERS) do pcall(function() t:pause() end) end end
 pageOnResume = function() for _,t in ipairs(TIMERS) do pcall(function() t:resume() end) end pcall(tick) end
+--@tallkit
+-- narrow bands: X is a sheet 336 wide and 824 high
+local X
+local function sheet() X = whole(clockv) G[X] = mk(CLOCK.k, CLOCK.x, CLOCK.y) end
+if not face0 then sheet() end
+local function feed(kind, fn) -- fn(text, share of full)
+  if kind=="battery" then watch("systemStatusBattery", function(v) v=math.max(0,math.min(100,v)) fn(v.."%", v/100) end)
+  elseif kind=="steps" then watch("healthStepCount", function(v) fn(comma(v), v/(CFG.goal or 8000)) end)
+  elseif kind=="heart" then watch("healthHeartRate", function(v) if v>0 then fn(tostring(v), (v-40)/140) end end)
+  elseif kind=="hum" then watch("weatherCurrentHumidity", function(v) fn(v.."%", v/100) end)
+  elseif kind=="uv" then watch("weatherCurrentUVIndex", function(v) fn(tostring(v), v/11) end)
+  else watch("weatherCurrentTemperature", function(v) fn(v.."°", 0) end) end
+end
+local function readout(kind, x, y, size, color, tail)
+  local l = label(X,0,y,size,color) mid(l,"--",size,x) feed(kind, function(s) mid(l,s..(tail or ""),size,x) end)
+end
+local function caption(x, y, size, color, s) mid(label(X,0,y,size,color), s, size, x) end
+local function meter(x, y, w, h, kind, color, back)
+  box(X,x,y,w,h,back or GREY,h//2) local f = box(X,x,y,h,h,color,h//2)
+  feed(kind, function(_,p) f:set { w=math.max(h, math.floor(w*math.max(0,math.min(1,p)))) } end)
+end
+local function duo(y, a, b, color) -- two values with their symbols
+  for i,k in ipairs{a,b} do local x = i==1 and 98 or 238 pic(X, x-16, y, "i_"..k) readout(k, x, y+40, 34, color or WHITE) end
+end
+local function outside(color, soft) -- the weather, above a dial
+  local t, n = label(X,0,84,64,color), label(X,0,168,24,soft)
+  mid(t,"--",64) mid(n,"Weather",24)
+  weather(function(v) if v.t then mid(t, v.t.."°", 64, 174) end local _, name = sky(v.code) if v.code then mid(n, name, 24) end end)
+end
+local function pairs2(h, m) return string.format("%02d%02d", h, m) end
+local BIG = function(a, b, y1, y2) return { {14,y1,a},{172,y1,a},{14,y2,b},{172,y2,b} } end
+--@bold_tall
+local function face()
+  local set, d = digits(X, BIG("h","m",140,336)), label(X,0,84,30,DIM)
+  for i,q in ipairs{ {"steps","Steps"}, {"battery","Battery"} } do local y = 556+(i-1)*84
+    label(X,34,y,24,DIM,q[2]) local v = label(X,0,y-4,30,WHITE) rightx(v,"--",30,302) feed(q[1], function(s) rightx(v,s,30,302) end)
+    meter(34,y+42,268,12,q[1],ACC)
+  end
+  return function(h,m) set(pairs2(h,m)) mid(d, date(), 30) end
+end
+--@aurora_tall
+local function face()
+  local set, d = digits(X, BIG("h","m",140,336)), label(X,0,84,30,WHITE)
+  local n, w = label(X,0,542,26,DIM), label(X,0,576,40,WHITE) mid(w,"--",40)
+  weather(function(v) if v.t then mid(w, v.t.."°", 40, 172) end if v.code then local _, s = sky(v.code) mid(n, s, 26) end end)
+  duo(650, "steps", "battery")
+  return function(h,m) set(pairs2(h,m)) mid(d, date(), 30) end
+end
+--@pastel_tall
+local function face()
+  pic(X,0,0,"bg")
+  local set = digits(X, BIG("h","m",110,304))
+  local function pill(x, y, w, icon) local b=box(X,x,y,w,72,CFG.tone,36) local l=label(b,0,20,28,CFG.ink) if icon then pic(b,20,20,"i_"..icon) end
+    return function(s) mid(l, s, 28, icon and w//2+18 or w//2) end end
+  local d, s, b, h = pill(20,508,296), pill(20,592,296,"steps"), pill(20,676,142,"battery"), pill(174,676,142,"heart")
+  s("--") b("--") h("--") feed("steps",s) feed("battery",b) feed("heart",h)
+  return function(hh,m) set(pairs2(hh,m)) local _,_,n,w=today() d(DAYS[w].." "..n) end
+end
+--@numerals_tall
+local function face()
+  local set = digits(X, { {2,96,"h"},{170,96,"h"},{2,334,"m"},{170,334,"m"} })
+  local d = label(X,0,592,34,WHITE)
+  duo(654, "steps", "battery")
+  return function(h,m) set(pairs2(h,m)) mid(d, date(), 34) end
+end
+--@blocks_tall
+local function face()
+  local set, d = digits(X, { {22,130,"h"},{174,130,"h"},{22,344,"m"},{174,344,"m"} }), label(X,0,80,28,DIM)
+  for i,k in ipairs{"steps","battery"} do local y, c = 574+(i-1)*84, {}
+    label(X,24,y,22,DIM,i==1 and "Steps" or "Battery") local v = label(X,0,y,22,WHITE) rightx(v,"--",22,312)
+    for j=1,10 do c[j]=box(X,24+(j-1)*29,y+34,24,24,CARD,6) end
+    feed(k, function(s,p) rightx(v,s,22,312) for j=1,10 do c[j]:set { bg_color = j<=math.ceil(p*10) and ACC or CARD } end end)
+  end
+  return function(h,m) set(pairs2(h,m)) mid(d, date(), 28) end
+end
+--@horizon_tall
+local function face()
+  local bg, last = pic(X,0,0,"b0"), nil
+  local set, d = digits(X, BIG("s","s",136,330)), label(X,0,82,28,WHITE)
+  readout("temp",172,530,44,WHITE) readout("steps",168,744,24,WHITE," steps")
+  return function(h,m)
+    local i = (h<6 or h>=21) and 3 or h<9 and 0 or h<17 and 1 or 2
+    if i~=last then last=i bg:set { src=src("b"..i) } end
+    set(pairs2(h,m)) mid(d, date(), 28)
+  end
+end
+--@photo_tall
+local function face()
+  pic(X,0,0,"bg")
+  local set, d = digits(X, { {6,596,"s"},{80,596,"s"},{182,596,"s"},{256,596,"s"} }), label(X,0,700,28,WHITE)
+  for _,y in ipairs{618,654} do box(X,162,y,12,12,WHITE,6) end
+  return function(h,m) set(pairs2(h,m)) mid(d, date(), 28) end
+end
+--@activity_tall
+local function face()
+  local set, d = digits(X, { {34,86,"s"},{170,86,"s"},{34,256,"s"},{170,256,"s"} }), label(X,0,424,28,DIM)
+  local function card(y, name, kind) local c=box(X,18,y,300,84,CARD,28) label(c,26,12,20,DIM,name) local l=label(c,26,38,30,WHITE,"--") local f
+    if kind~="heart" then box(c,150,49,126,12,GREY,6) f=box(c,150,49,12,12,ACC,6) else label(c,150,42,24,DIM,"bpm") end
+    feed(kind, function(s,p) txt(l,s) if f then f:set { w=math.max(12,math.floor(126*math.min(1,p))) } end end) end
+  card(476,"Steps","steps") card(568,"Battery","battery") card(660,"Heart","heart")
+  return function(h,m) set(pairs2(h,m)) mid(d, date(), 28) end
+end
+--@dots_tall
+local function face()
+  local set, d = digits(X, { {24,116,"d"},{180,116,"d"},{24,324,"d"},{180,324,"d"} }), label(X,0,64,28,WHITE)
+  local ring = {}
+  box(X,20,540,142,142,0x161618,71) box(X,174,540,142,142,0x161618,40)
+  for i=0,23 do local a=math.rad(i*15) ring[i]=disc(X,91+58*math.sin(a),611-58*math.cos(a),4,0x3A3A3C) end
+  feed("battery", function(_,p) for i=0,23 do ring[i]:set { bg_color = i<p*24 and (p<=0.2 and 0xFF3B30 or WHITE) or 0x3A3A3C } end end)
+  readout("battery",91,594,30,WHITE) readout("steps",245,584,32,WHITE) caption(245,624,20,DIM,"steps")
+  disc(X,108,727,6,0xFF3B30) readout("heart",178,708,28,WHITE," bpm")
+  return function(h,m) set(pairs2(h,m)) mid(d, date(), 28) end
+end
+--@flip_tall
+local function face()
+  pic(X,0,0,"bg")
+  local S = {} for i,y in ipairs{132,334,536} do S[#S+1]={40,y,"d"} S[#S+1]={172,y,"d"} end
+  local set, d = digits(X, S), label(X,0,62,28,ACC)
+  for _,y in ipairs{203,405,607} do box(X,22,y,292,4,0) end
+  readout("battery",168,722,28,DIM)
+  return function(h,m,s) set(string.format("%02d%02d%02d",h,m,s)) mid(d, date(), 28) end
+end
+--@nixie_tall
+local function face()
+  local S = {} for _,y in ipairs{104,306,508} do S[#S+1]={24,y,"d"} S[#S+1]={172,y,"d"} end
+  local set, d = digits(X, S), label(X,0,62,26,0xD09058)
+  readout("battery",168,722,26,0xB08050)
+  return function(h,m,s) set(string.format("%02d%02d%02d",h,m,s)) mid(d, date(), 26) end
+end
+--@neon_tall
+local function face()
+  pic(X,0,0,"bg")
+  local set = digits(X, { {18,112,"h"},{168,112,"h"},{18,424,"m"},{168,424,"m"} })
+  local d = label(X,0,346,34,CFG.soft)
+  box(X,28,328,280,3,ACC,1) box(X,28,402,280,3,0x5AD7FF,1)
+  readout("steps",98,662,32,CFG.soft) caption(98,634,20,DIM,"Steps") readout("battery",238,662,32,0xA8E8FF) caption(238,634,20,DIM,"Battery")
+  return function(h,m) set(pairs2(h,m)) mid(d, date(), 34) end
+end
+--@lcd_tall
+local function face()
+  pic(X,0,0,"bg")
+  local INK = 0x1C2418
+  local set = digits(X, { {62,206,"d"},{172,206,"d"},{62,398,"d"},{172,398,"d"} })
+  local s1, s2 = label(X,0,156,26,INK), label(X,40,156,26,INK)
+  for i,k in ipairs{"steps","heart","battery"} do local y, v = 600+(i-1)*30, nil
+    label(X,40,y,22,INK,({"Steps","Heart","Power"})[i]) v=label(X,0,y,22,INK) rightx(v,"--",22,296) feed(k, function(s) rightx(v,s,22,296) end) end
+  return function(h,m,s)
+    set(pairs2(h,m)) local _,_,d,w = today()
+    txt(s2, DAYS[w]:sub(1,3):upper().."  "..d) rightx(s1, string.format("%02d",s), 26, 296)
+  end
+end
+--@mission_tall
+local function face()
+  local set = digits(X, { {36,148,"d"},{174,148,"d"},{36,362,"d"},{174,362,"d"} })
+  local wk, last, dt = {}, nil, label(X,0,102,26,WHITE)
+  for i=1,7 do wk[i]=label(X,0,70,20,DIM) mid(wk[i], DAYS[i]:sub(1,1), 20, 78+(i-1)*30) end
+  box(X,24,582,288,8,CFG.dim,4) local bar = box(X,24,582,8,8,ACC,4)
+  for i,q in ipairs{ {"battery","Battery"},{"steps","Steps"},{"heart","Pulse"},{"temp","Temp"},{"hum","Humidity"},{"uv","UV"} } do local x, y = 66+((i-1)%3)*102, 608+((i-1)//3)*72
+    caption(x,y,18,DIM,q[2]) readout(q[1],x,y+24,28,WHITE) end
+  return function(h,m,s)
+    set(pairs2(h,m)) bar:set { w=math.max(8,288*(s+1)//60) }
+    local _,mm,d,w = today()
+    if w~=last then last=w for i=1,7 do wk[i]:set { text_color = i==w and ACC or DIM } end mid(dt, MONTHS[mm].." "..d, 26) end
+  end
+end
+--@hexhud_tall
+local function face()
+  pic(X,0,0,"bg")
+  local set = digits(X, { {27,180,"h"},{171,180,"h"},{27,360,"m"},{171,360,"m"} })
+  local sec, d = digits(X, { {24,120,"s"},{54,120,"s"} }), label(X,0,122,28,WHITE)
+  for i,q in ipairs{ {"battery","POWER"},{"heart","PULSE"},{"temp","TEMP"} } do local x = 62+(i-1)*106 caption(x,570,18,DIM,q[2]) readout(q[1],x,604,32,WHITE) end
+  label(X,56,686,18,DIM,"STEPS") local v = label(X,0,682,24,WHITE) rightx(v,"--",24,280) feed("steps", function(s) rightx(v,s,24,280) end) meter(56,716,224,6,"steps",ACC)
+  return function(h,m,s) set(pairs2(h,m)) sec(string.format("%02d",s)) rightx(d, date():upper(), 28, 312) end
+end
+--@liquid_tall
+local function face()
+  pic(X,0,0,"bg")
+  local set, d = digits(X, { {12,120,"a"},{172,120,"b"},{12,336,"c"},{172,336,"d"} }), label(X,0,70,30,WHITE)
+  caption(90,604,20,0xE5E5EA,"Steps") caption(246,604,20,0xE5E5EA,"Battery") readout("steps",90,636,32,WHITE) readout("battery",246,636,32,WHITE)
+  return function(h,m) set(pairs2(h,m)) mid(d, date(), 30) end
+end
+--@words_tall
+local function face()
+  local inner = face0() sheet()
+  label(X,30,120,60,WHITE) local t = label(X,30,96,48,WHITE,"--") local n = label(X,30,156,24,DIM,"Weather")
+  weather(function(v) if v.t then txt(t, v.t.."°") end if v.code then local _, s = sky(v.code) txt(n, s) end end)
+  local st, ba = label(X,30,610,34,WHITE,"--"), label(X,30,656,34,WHITE,"--")
+  feed("steps", function(s) txt(st, s.." steps") end) feed("battery", function(s) txt(ba, s.." battery") end)
+  return inner
+end
+--@terminal_tall
+local function face()
+  local names = { "time","date","steps","heart","power","temp","humid" }
+  local v, L = { steps="--", heart="--", power="--", temp="--", humid="--" }, {}
+  label(X,34,108,28,DIM,"~ $ status")
+  for i,n in ipairs(names) do local y=172+(i-1)*56 label(X,34,y,28,DIM,n) L[n]=label(X,138,y,28,ACC) end
+  local bar, cur = label(X,34,572,28,ACC), label(X,34,636,28,DIM)
+  feed("steps",function(s) v.steps=s end) feed("heart",function(s) v.heart=s.." bpm" end) feed("temp",function(s) v.temp=s end) feed("hum",function(s) v.humid=s end)
+  feed("battery",function(s,p) v.power=s local n=math.floor(p*20) txt(bar,"["..("|"):rep(n)..("."):rep(20-n).."]") end)
+  return function(h,m,s)
+    local y,mo,d = today() v.time=string.format("%02d:%02d:%02d",h,m,s) v.date=string.format("%d-%02d-%02d",y,mo,d)
+    for _,n in ipairs(names) do txt(L[n], v[n]) end txt(cur, "~ $ "..(s%2==0 and "_" or ""))
+  end
+end
+--@carbon_tall
+local function face() local inner = face0() sheet() outside(WHITE, 0xC7C7CC) duo(612, "heart", "hum") return inner end
+--@heritage_tall
+local function face() local inner = face0() sheet() outside(0xF3ECDC, 0xA8884F) duo(612, "steps", "battery", 0xF3ECDC) return inner end
+--@analog_tall
+local function face() local inner = face0() sheet() outside(WHITE, DIM) duo(612, "steps", "battery") return inner end
+--@field_tall
+local function face() local inner = face0() sheet() outside(0xECE3C8, 0xA39A80) duo(612, "steps", "battery", 0xECE3C8) return inner end
+--@halo_tall
+local function face() local inner = face0() sheet() outside(WHITE, DIM) duo(626, "steps", "battery") return inner end
+--@ring_tall
+local function face() local inner = face0() sheet() outside(WHITE, DIM) duo(612, "steps", "battery") return inner end
+--@orbits_tall
+local function face()
+  local inner = face0() sheet() outside(WHITE, DIM)
+  for i,q in ipairs{ {"steps",0xFF375F,"Steps"},{"battery",0x30D158,"Battery"},{"heart",0xFFFFFF,"Heart"} } do local y=600+(i-1)*46
+    disc(X,62,y+16,7,q[2]) label(X,82,y,26,DIM,q[3]) local v=label(X,0,y,26,WHITE) rightx(v,"--",26,280) feed(q[1], function(s) rightx(v,s,26,280) end) end
+  return inner
+end
+--@cookie_tall
+local function face() local inner = face0() sheet() outside(CFG.ink, CFG.ink) duo(674, "steps", "battery", CFG.ink) return inner end
+--@perimeter_tall
+local function face() local inner = face0() sheet() outside(WHITE, DIM) duo(612, "steps", "heart") return inner end
