@@ -224,6 +224,13 @@ class Bridge {
     @JavascriptInterface public void signOut() { h.main.post(new Runnable() { @Override public void run() { MainActivity a = h.act; if (a != null) a.sign.close(); } }); }
     @JavascriptInterface public void look(final String mac) { h.main.post(new Runnable() { @Override public void run() { if (mac.matches("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}")) h.look.start(mac); else h.look.stop(); } }); }
 
+    /** Whether the watch's own app is on this phone. */
+    @JavascriptInterface public boolean own(String what) {
+        try { h.app.getPackageManager().getPackageInfo(what.equals("zepp") ? "com.huami.watch.hmwatchmanager" : "com.xiaomi.wearable", 0); return true; } catch (Exception e) { return false; }
+    }
+
+    @JavascriptInterface public boolean pair(String mac) { return h.link.pair(mac); }
+
     @JavascriptInterface public String bond(String mac) { return h.link.bond(mac); }
 
     /** What Health Connect has for the days before today. */

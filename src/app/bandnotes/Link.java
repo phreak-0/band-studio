@@ -61,6 +61,11 @@ class Link {
         return o.toString();
     }
 
+    /** Asks Android to pair with a band it has forgotten. The person confirms it on the phone and the band. */
+    boolean pair(String mac) {
+        try { BluetoothDevice d = adapter().getRemoteDevice(mac); return d.getBondState() != BluetoothDevice.BOND_NONE || d.createBond(); } catch (Exception e) { return false; }
+    }
+
     void unpair(String mac) {
         try {
             BluetoothDevice d = adapter().getRemoteDevice(mac);

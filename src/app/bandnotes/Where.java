@@ -107,23 +107,30 @@ class Where implements LocationListener {
         try { return have ? all(new FileInputStream(f)) : null; } catch (Exception e) { return null; }
     }
 
+    /** Where the phone is now. A position from the last ten minutes is good enough, otherwise it asks for a new one. */
     private Location find() {
         if (!may()) return null;
         final Location[] got = new Location[1];
+        Location last = null;
         try {
-            LocationManager m = places();
-            for (String p : m.getProviders(true)) { Location l = m.getLastKnownLocation(p); if (l != null && (got[0] == null || l.getTime() > got[0].getTime())) got[0] = l; }
-            if (got[0] != null && System.currentTimeMillis() - got[0].getTime() < 3 * 3600000L || !m.isProviderEnabled("network")) return got[0];
+            final LocationManager m = places();
+            for (String p : m.getProviders(true)) { Location l = m.getLastKnownLocation(p); if (l != null && (last == null || l.getTime() > last.getTime())) last = l; }
+            if (last != null && System.currentTimeMillis() - last.getTime() < 600000) return last;
             final CountDownLatch done = new CountDownLatch(1);
-            m.requestSingleUpdate("network", new LocationListener() {
-                @Override public void onLocationChanged(Location l) { got[0] = l; done.countDown(); }
+            LocationListener now = new LocationListener() {
+                @Override public void onLocationChanged(Location l) { if (got[0] == null) got[0] = l; done.countDown(); }
                 @Override public void onStatusChanged(String p, int s, Bundle b) { }
                 @Override public void onProviderEnabled(String p) { }
                 @Override public void onProviderDisabled(String p) { }
-            }, Looper.getMainLooper());
-            done.await(15, TimeUnit.SECONDS);
+            };
+            boolean asked = false;
+            for (String p : new String[] { "fused", "network", "gps" }) try {
+                if (m.getProviders(true).contains(p)) { m.requestLocationUpdates(p, 1000, 0, now, Looper.getMainLooper()); asked = true; }
+            } catch (RuntimeException e) { }
+            if (asked) done.await(20, TimeUnit.SECONDS);
+            m.removeUpdates(now);
         } catch (Exception e) { }
-        return got[0];
+        return got[0] != null ? got[0] : last != null && System.currentTimeMillis() - last.getTime() < 3 * 3600000L ? last : null;
     }
 
     void cities(final String q) {
@@ -154,6 +161,7 @@ class Where implements LocationListener {
             @Override public void run() {
                 try {
                     String at, name;
+                    boolean same = false; // the phone couldn't tell where it is, so this is the place from last time
                     if (city.matches("-?\\d+\\.\\d+,-?\\d+\\.\\d+,.+")) { // picked from the list, so the place is known
                         String[] p = city.split(",", 3);
                         at = p[0] + "," + p[1];
@@ -169,6 +177,7 @@ class Where implements LocationListener {
                         if (l == null) {
                             String[] p = old.split(",", 3);
                             if (p.length < 3) { h.tell("weather", "place", ""); return; }
+                            same = true;
                             at = p[0] + "," + p[1];
                             name = p[2];
                         } else {
@@ -180,7 +189,7 @@ class Where implements LocationListener {
                     String q = "?timeformat=unixtime&timezone=auto&latitude=" + p[0] + "&longitude=" + p[1];
                     byte[] b = get("https://api.open-meteo.com/v1/forecast" + q + "&forecast_days=7&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl&hourly=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,uv_index&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset");
                     if (b == null) { h.tell("weather", "none", ""); return; }
-                    JSONObject o = new JSONObject().put("at", at).put("name", name).put("w", new JSONObject(new String(b, "UTF-8")));
+                    JSONObject o = new JSONObject().put("at", at).put("name", name).put("same", same).put("w", new JSONObject(new String(b, "UTF-8")));
                     try { o.put("aqi", new JSONObject(new String(get("https://air-quality-api.open-meteo.com/v1/air-quality" + q + "&current=us_aqi"), "UTF-8")).getJSONObject("current").getInt("us_aqi")); } catch (Exception e) { }
                     h.tell("weather", "data", o.toString());
                 } catch (Exception e) { h.tell("weather", "none", ""); }

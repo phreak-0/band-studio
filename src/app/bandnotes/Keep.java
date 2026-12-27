@@ -20,6 +20,7 @@ public class Keep extends Service {
     static final String TICK = "app.bandnotes.TICK";
     private static final String BACK = "app.bandnotes.BACK";
     static volatile boolean running;
+    private static volatile boolean located; // Android lets it look for the place; that is only granted while the app is open, so it must not be given back
     private static volatile Keep it;
     private static volatile String title = "Your band", text = "Not connected";
     private Hub h;
@@ -30,6 +31,8 @@ public class Keep extends Service {
 
     static void start(Context c) {
         if (!wanted(c)) return;
+        Hub now = Hub.now();
+        if (running && it != null && (located || now == null || !now.shown)) { Notes.check(c); return; }
         try { c.startForegroundService(new Intent(c, Keep.class)); } catch (RuntimeException e) { } // Android may refuse from the background; the next chance is a notification or opening the app
     }
 
@@ -73,7 +76,7 @@ public class Keep extends Service {
         Notification n = note();
         boolean place = h.where.may() && (h.shown || h.where.always());
         boolean up = false;
-        if (place) try { startForeground(5, n, 16 | 8); up = true; } catch (RuntimeException e) { }
+        if (place) try { startForeground(5, n, 16 | 8); up = located = true; } catch (RuntimeException e) { }
         if (!up) try { startForeground(5, n, 16); up = true; } catch (RuntimeException e) { }
         if (!up || !wanted(this)) { stopSelf(); return START_NOT_STICKY; }
         running = true;
@@ -106,7 +109,7 @@ public class Keep extends Service {
 
     @Override public void onDestroy() {
         it = null;
-        running = false;
+        running = located = false;
         try { unregisterReceiver(heard); } catch (RuntimeException e) { }
         if (!wanted(this)) ((AlarmManager) getSystemService("alarm")).cancel(tick(this)); // otherwise the next look starts it again
         h.rings.stop();
