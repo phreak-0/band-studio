@@ -253,8 +253,9 @@ class Bridge {
                 return;
             }
             if (what.equals("battery")) { go(new Intent("android.settings.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS", Uri.parse("package:" + h.app.getPackageName()))); return; }
+            if (what.equals("zeppkey")) { go(new Intent(Intent.ACTION_VIEW, Uri.parse("https://gadgetbridge.org/basics/pairing/huami-xiaomi-server/"))); return; }
             go(what.equals("bluetooth") ? new Intent("android.settings.BLUETOOTH_SETTINGS")
-                : new Intent("android.settings.APPLICATION_DETAILS_SETTINGS", Uri.parse("package:" + (what.equals("mi") ? "com.xiaomi.wearable" : h.app.getPackageName()))));
+                : new Intent("android.settings.APPLICATION_DETAILS_SETTINGS", Uri.parse("package:" + (what.equals("mi") ? "com.xiaomi.wearable" : what.equals("zepp") ? "com.huami.watch.hmwatchmanager" : h.app.getPackageName()))));
         } catch (RuntimeException e) { }
     }
 

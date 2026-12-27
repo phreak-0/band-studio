@@ -38,7 +38,7 @@ class Link {
             Set<BluetoothDevice> s = b == null ? null : b.getBondedDevices();
             if (s != null) for (BluetoothDevice d : s) {
                 String n = d.getName();
-                if (n == null || !n.matches("(?i).*(xiaomi|redmi|mi|poco) ?.*(band|watch|color).*")) continue;
+                if (n == null || !n.matches("(?i).*(xiaomi|redmi|mi|poco) ?.*(band|watch|color).*|.*(amazfit|zepp).*")) continue;
                 boolean c = false;
                 try { c = Boolean.TRUE.equals(BluetoothDevice.class.getMethod("isConnected").invoke(d)); } catch (Exception e) { }
                 l.put(new JSONObject().put("name", n).put("mac", d.getAddress()).put("connected", c));
@@ -53,8 +53,8 @@ class Link {
     synchronized void open(final String mac, String mode) {
         close();
         final int me = ++turn;
-        if (mode.equals("ble")) {
-            try { ble = new Ble(a); ble.open(adapter().getRemoteDevice(mac)); } catch (RuntimeException e) { ble = null; a.tell("link", "closed", String.valueOf(e.getMessage())); }
+        if (!mode.equals("spp")) {
+            try { ble = new Ble(a, mode.equals("zepp")); ble.open(adapter().getRemoteDevice(mac)); } catch (RuntimeException e) { ble = null; a.tell("link", "closed", String.valueOf(e.getMessage())); }
             return;
         }
         out = Executors.newSingleThreadExecutor();

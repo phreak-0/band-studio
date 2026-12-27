@@ -57,12 +57,12 @@ class Band{
  old(ch,type,p){return cat([0xba,0xdc,0xfe,ch,0x80],le(p.length+3),[2,this.seq++&255,type],p,[0xef])}
  // one message at a time, split up when it doesn't fit
  pump(){if(this.out||!this.q.length)return;const m=this.out=this.q.shift();let n=0;if(m.c){n=this.n++;m.b=this.seal(m.b,n)}if(m.b.length+6>this.mtu){m.b=m.c?cat(le(n),m.b):m.b;m.parts=Math.ceil(m.b.length/(this.mtu-2));this.write(u8([0,0,0,m.c?1:0,...le(m.parts)]),'52')}else this.write(cat([0,0,2,m.c?1:2],m.c?le(n):[],m.b),'52')}
- ble(ch,d){const i=d[0]|d[1]<<8,R=this.rx[ch]??={};if(i){if(!R.n||i>R.n)return;R.p[i]=d.slice(2);if(Object.keys(R.p).length<R.n)return;const a=cat(...Array.from({length:R.n},(_,k)=>R.p[k+1]));R.n=0;this.write(u8([0,0,1,0]),ch);return this.got(ch,R.c&&this.k?this.unseal(a):a)}
+ ble(ch,d){if(ch==='55'){this.on55?.(d);return}const i=d[0]|d[1]<<8,R=this.rx[ch]??={};if(i){if(!R.n||i>R.n)return;R.p[i]=d.slice(2);if(Object.keys(R.p).length<R.n)return;const a=cat(...Array.from({length:R.n},(_,k)=>R.p[k+1]));R.n=0;this.write(u8([0,0,1,0]),ch);return this.got(ch,R.c&&this.k?this.unseal(a):a)}
   const t=d[2],x=d[3];if(t===0){R.n=d[4]|d[5]<<8;R.c=x;R.p={};return this.write(u8([0,0,1,1]),ch)}if(t===2){this.write(u8([0,0,3,0]),ch);const b=d.slice(4);return this.got(ch,x===1&&this.k?this.unseal(b):b)}
   const m=this.out;if(!m)return;const part=k=>this.write(cat(le(k+1),m.b.slice(k*(this.mtu-2),(k+1)*(this.mtu-2))),'52');if(t===1&&x===1){for(let k=0;k<m.parts;k++)part(k);return}if(t===1&&x===5){for(let k=4;k+1<d.length;k+=2)part((d[k]|d[k+1]<<8)-1);return}if(t===3||t===1){this.out=null;this.pump()}}
  got(ch,b){try{ch==='53'?this.chunk(b):this.reply(b)}catch(e){this.on('odd',e.message)}}
  ask(type,sub,rest,ms){if(this.dead)return Promise.reject(this.dead);return new Promise((ok,no)=>{const w={type,sub,ok,no,t:setTimeout(()=>{this.wait=this.wait.filter(x=>x!==w);no(Object.assign(Error('The band didn’t answer in time'),{code:'silent'}))},ms||this.T)};this.wait.push(w);this.send(type,sub,rest)})}
- lost(e){const x=Object.assign(e||Error('The connection closed'),{code:'closed'});this.ready=false;this.fail?.(x);for(const w of this.wait){clearTimeout(w.t);w.no(x)}this.wait=[];this.file?.no(x);this.file=null;this.dead=x;this.more?.()}
+ lost(e){const x=Object.assign(e||Error('The connection closed'),{code:'closed'});this.dead=x;this.on55?.([0,0,0]);this.ready=false;this.fail?.(x);for(const w of this.wait){clearTimeout(w.t);w.no(x)}this.wait=[];this.file?.no(x);this.file=null;this.dead=x;this.more?.()}
  feed(d,ch){if(this.kind==='ble1')return this.ble(ch,d);this.buf=cat(this.buf,d);for(;;){const b=this.buf;if(!this.v2){const i=b.findIndex((x,i)=>x===0xba&&b[i+1]===0xdc&&b[i+2]===0xfe);if(i<0||b.length<i+7)return;const n=b[i+5]|b[i+6]<<8;if(b.length<i+8+n)return;const p=b.slice(i+10,i+7+n);this.buf=b.slice(i+8+n);if(b[i+3]===0){if(p[0]>=2)this.v2=true;else this.v1=true;this.stepOk?.('version')}else try{const x=b[i+9]===1&&this.k?this.unseal(p):p;if(b[i+3]===3)this.chunk(x);else if(b[i+3]<3)this.reply(x)}catch(e){this.on('odd',e.message)}continue}
    const i=b.findIndex((x,i)=>x===165&&b[i+1]===165);if(i<0){this.buf=b.length&&b[b.length-1]===165?b.slice(-1):new Uint8Array(0);return}if(i)this.buf=b.slice(i);const c=this.buf;if(c.length<8)return;const n=c[4]|c[5]<<8;if(c.length<8+n)return;const p=c.slice(8,8+n);if(crc16(p)!==(c[6]|c[7]<<8)){this.buf=c.slice(2);continue}this.buf=c.slice(8+n);
    try{this.packet(c[2]&15,c[3],p)}catch(e){this.on('odd',e.message)}}}
@@ -93,7 +93,7 @@ class Band{
  async faces(){const l=get(await this.ask(4,0),6,1);return list(l,1).map(x=>({id:str(get(x,1)||u8([])),name:str(get(x,2)||u8([])),on:!!get(x,3),own:!!get(x,4),color:str(get(x,7)instanceof Uint8Array?get(x,7):u8([])),show:list(x,10).flatMap(v=>typeof v==='number'?[v]:[...v])}))}
  async show(id){for(let i=0;i<4;i++){await this.ask(4,1,[[6,[[2,id]]]],4000).catch(e=>{if(e.code!=='silent')throw e});if((await this.faces()).some(f=>f.id===id&&f.on))return true;await new Promise(r=>setTimeout(r,this.T/10))}return false}
  async remove(id){await this.ask(4,2,[[6,[[2,id]]]],4000).catch(e=>{if(e.code!=='silent')throw e})}
- async flash(id,bin,tell=()=>{}){if(this.kind!=='spp')throw Object.assign(Error('Faces can’t be sent to this watch'),{code:'no'});
+ async flash(id,bin,tell=()=>{}){if(this.kind==='ble2')throw Object.assign(Error('Faces can’t be sent to this watch'),{code:'no'});
   const s=get(await this.ask(4,4,[[6,[[6,[[1,id],[2,bin.length]]]]]]),6,5)||0;if(s)throw Object.assign(Error(s===2?'That face is already on the band':'The band didn’t want the face (code '+s+'). It may be full: remove a face and try again.'),{code:s===2?'dup':'no'});
   await this.upload(16,bin,tell);
   for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,this.T/16));let l=[];try{l=await this.faces()}catch(e){if(e.code==='closed')throw e}if(l.some(f=>f.id===id))return this.show(id)}throw Object.assign(Error('The face was sent, but the band didn’t keep it. It may be full.'),{code:'lost'})}
@@ -101,10 +101,13 @@ class Band{
   const sum=md5(bin),a=get(await this.ask(22,0,[[24,[[1,[[1,type],[2,sum],[3,bin.length]]]]]],15000),24,2),no=get(a,2)||0,from=get(a,4)||0,size=Math.min(get(a,5)||2048,60000);if(!a||no||from>bin.length)throw Object.assign(Error('The band didn’t start the transfer (code '+no+')'),{code:'no'});
   const body=cat([0,type],sum,enc32(bin.length),bin.slice(from)),all=cat(body,enc32(crc32(body))),P=size-4,N=Math.ceil(all.length/P);
   for(let i=0;i<N;i++){if(this.dead)throw this.dead;const part=cat(le(N),le(i+1),all.slice(i*P,(i+1)*P));
-   if(this.v1){this.write(this.old(5,1,this.seal(part,0)));await new Promise(r=>setTimeout(r,i%4?0:25))}
+   if(this.kind==='ble1')await this.big(part);
+   else if(this.v1){this.write(this.old(5,1,this.seal(part,0)));await new Promise(r=>setTimeout(r,i%4?0:25))}
    else{while(this.fly.length>=this.win)await this.room();const q=this.seq++;this.fly.push(q&255);this.write(frame(3,q,cat([2,1],part)))}
    tell((i+1-this.fly.length)/N)}
   while(this.fly.length)await this.room();tell(1)}finally{this.up=false}}
+ // the small bands take each part on a line of its own: how many pieces, the pieces when asked, then a yes
+ big(part){return new Promise((ok,no)=>{const b=this.seal(part,0),P=this.mtu-2,n=Math.ceil(b.length/P),end=(f,x)=>{clearTimeout(t);this.on55=null;f(x)},arm=()=>{clearTimeout(t);t=setTimeout(()=>end(no,Object.assign(Error('The band stopped answering during the transfer'),{code:'silent'})),this.T*2)};let t;arm();const piece=k=>{if(k>=0&&k<n)this.write(cat(le(k+1),b.slice(k*P,(k+1)*P)),'55')};this.on55=d=>{if(this.dead)return end(no,this.dead);if(d[0]|d[1]<<8)return;arm();if(d[2]===3)return d[3]===0?end(ok):end(no,Error('The band refused a part'));if(d[2]!==1)return;if(d[3]===0)end(ok);else if(d[3]===1)for(let k=0;k<n;k++)piece(k);else if(d[3]===5)for(let k=4;k+1<d.length;k+=2)piece((d[k]|d[k+1]<<8)-1);else end(no,Error('The band refused a part'))};if(b.length+6>this.mtu)this.write(cat([0,0,0,1],le(n)),'55');else this.write(cat([0,0,2,1,0,0],b),'55')})}
  room(){return new Promise((ok,no)=>{const n=this.fly.length,t=setTimeout(()=>{this.more=null;no(Object.assign(Error('The band stopped answering during the transfer'),{code:'silent'}))},this.T*2);this.more=()=>{if(this.dead){clearTimeout(t);this.more=null;return no(this.dead)}if(this.fly.length<n){clearTimeout(t);this.more=null;ok()}}})}
  // ---- from the phone: notifications, calls, music, weather, time and place
  note(n){this.send(7,0,[[9,[[3,[[1,[[1,n.pkg],[2,n.app||n.pkg],[3,cut(n.title,120)],[4,''],[5,cut(n.text,600)],[6,stamp(n.when)],[7,n.id],[8,n.call?1:null],[11,n.call?0:null],[12,n.key||null]]]]]]]])}

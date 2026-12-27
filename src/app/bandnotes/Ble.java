@@ -21,7 +21,8 @@ class Ble extends BluetoothGattCallback {
     private BluetoothGatt gatt;
     private boolean busy, open, dead, asked;
     private int mtu = 23;
-    Ble(Hub a) { this.a = a; }
+    private final boolean zepp;
+    Ble(Hub a, boolean zepp) { this.a = a; this.zepp = zepp; }
 
     synchronized void open(BluetoothDevice d) { gatt = d.connectGatt(a.app, false, this, BluetoothDevice.TRANSPORT_LE); }
 
@@ -34,23 +35,40 @@ class Ble extends BluetoothGattCallback {
 
     private void find(BluetoothGatt g) { if (!asked) { asked = true; g.discoverServices(); } }
 
+    // Amazfit watches spread theirs over a few services, and use longer names
+    private static final String LONG = "-0000-3512-2118-0009af100700";
     private BluetoothGattCharacteristic get(String id) {
+        if (zepp) {
+            UUID u = id.equals("2b") || id.equals("37") ? UUID.fromString("00002a" + id + TAIL) : UUID.fromString((id.startsWith("3") ? "000015" : "000000") + id + LONG);
+            for (BluetoothGattService s : gatt.getServices()) { BluetoothGattCharacteristic c = s.getCharacteristic(u); if (c != null) return c; }
+            return null;
+        }
         BluetoothGattService s = gatt.getService(SERVICE);
         return s == null ? null : s.getCharacteristic(UUID.fromString("000000" + id + TAIL));
     }
 
     @Override public synchronized void onServicesDiscovered(BluetoothGatt g, int status) {
+        if (zepp) {
+            if (get("16") == null || get("17") == null) { end("no service"); return; }
+            for (String id : new String[] { "17", "31", "04", "05", "37" }) listen(g, get(id));
+            todo.add(new Object[] { "zepp" });
+            next();
+            return;
+        }
         boolean two = get("5e") != null && get("5f") != null;
         if (!two && (get("51") == null || get("52") == null)) { end("no service"); return; }
         for (String id : two ? new String[] { "5e" } : new String[] { "52", "51", "53", "55" }) {
-            BluetoothGattCharacteristic c = get(id);
-            if (c == null) continue;
-            g.setCharacteristicNotification(c, true);
-            BluetoothGattDescriptor d = c.getDescriptor(CONFIG);
-            if (d != null) todo.add(new Object[] { d });
+            listen(g, get(id));
         }
         todo.add(new Object[] { two ? "ble2" : "ble1" });
         next();
+    }
+
+    private void listen(BluetoothGatt g, BluetoothGattCharacteristic c) {
+        if (c == null) return;
+        g.setCharacteristicNotification(c, true);
+        BluetoothGattDescriptor d = c.getDescriptor(CONFIG);
+        if (d != null) todo.add(new Object[] { d });
     }
 
     private void next() {
