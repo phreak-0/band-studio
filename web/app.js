@@ -2,7 +2,7 @@ const P=window.Phone,KEY='band-notes-v1',el=(t,c,x)=>{const e=document.createEle
 const FACES=[
  ['moonwall','The Moon','Wallpaper','Craters and seas in low sunlight, from real maps of the Moon.','#c7c7cc',['top','motion']],
  ['jupiterwall','Jupiter','Wallpaper','Storm bands and the Great Red Spot, turning slowly.','#e8a060',['top','motion']],
- ['saturnwall','Saturn','Wallpaper','A green Saturn, turning slowly behind its rings as the clouds drift by.','#b8d08a',['top','motion']],
+ ['saturnwall','Saturn','Wallpaper','A green Saturn in low sunlight, turning slowly while rocks drift past its rings.','#b8d08a',['top','motion']],
  ['blackhole','Black Hole','Wallpaper','Light paths traced around a black hole, with hot spots always circling it.','#ff8a3d',['top','motion']],
  ['earthwall','Earth','Wallpaper','The blue marble, with city lights on the night side.','#5aa8ff',['top','motion']],
  ['marswall','Mars','Wallpaper','The vast red deserts that keep humanity in awe.','#d98a5a',['top','motion']],
