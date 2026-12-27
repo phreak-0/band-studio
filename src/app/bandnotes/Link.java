@@ -8,8 +8,10 @@ import android.util.Base64;
 import java.io.InputStream;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -21,6 +23,7 @@ class Link {
     private volatile BluetoothSocket socket;
     private volatile int turn;
     private ExecutorService out;
+    private CountDownLatch shut = new CountDownLatch(0); // open again only once the last line is really gone
     Link(Hub a) { this.a = a; }
 
     private BluetoothAdapter adapter() {
@@ -60,6 +63,7 @@ class Link {
     synchronized void open(final String mac, String mode) {
         close();
         final int me = ++turn;
+        final CountDownLatch old = shut;
         if (!mode.equals("spp")) {
             try { ble = new Ble(a, mode.equals("zepp")); ble.open(adapter().getRemoteDevice(mac)); } catch (RuntimeException e) { ble = null; a.tell("link", "closed", String.valueOf(e.getMessage())); }
             return;
@@ -70,20 +74,34 @@ class Link {
                 String why = "";
                 BluetoothSocket s = null;
                 try {
+                    a.hold(true);
+                    if (old.getCount() > 0) { old.await(2, TimeUnit.SECONDS); Thread.sleep(300); }
                     BluetoothAdapter b = adapter();
-                    try { b.cancelDiscovery(); } catch (SecurityException e) { }
-                    s = b.getRemoteDevice(mac).createRfcommSocketToServiceRecord(SERIAL);
-                    synchronized (Link.this) { if (me != turn) { s.close(); return; } socket = s; }
-                    s.connect();
+                    BluetoothDevice d = b.getRemoteDevice(mac);
+                    boolean paired = d.getBondState() == BluetoothDevice.BOND_BONDED;
+                    long from = System.currentTimeMillis();
+                    for (int i = 0; ; i++) { // the first try often fails on a band that was asleep
+                        try { b.cancelDiscovery(); } catch (SecurityException e) { }
+                        s = i == 1 ? d.createInsecureRfcommSocketToServiceRecord(SERIAL) : d.createRfcommSocketToServiceRecord(SERIAL);
+                        synchronized (Link.this) { if (me != turn) { s.close(); return; } socket = s; }
+                        try { s.connect(); break; }
+                        catch (java.io.IOException e) {
+                            try { s.close(); } catch (Exception x) { }
+                            if (me != turn) return;
+                            if (!paired || i == 2 || !b.isEnabled() || System.currentTimeMillis() - from > 15000) throw e;
+                            Thread.sleep(500 + 700 * i);
+                        }
+                    }
                     if (me != turn) { s.close(); return; }
+                    a.hold(false);
                     a.tell("link", "open", "spp:0");
                     InputStream in = s.getInputStream();
-                    byte[] d = new byte[8192];
+                    byte[] r = new byte[8192];
                     int n;
-                    while ((n = in.read(d)) > 0) if (me == turn) a.tell("link", "data", Base64.encodeToString(d, 0, n, 2));
+                    while ((n = in.read(r)) > 0) if (me == turn) a.tell("link", "data", Base64.encodeToString(r, 0, n, 2));
                 } catch (Exception e) {
                     why = String.valueOf(e.getMessage());
-                }
+                } finally { a.hold(false); }
                 try { if (s != null) s.close(); } catch (Exception e) { }
                 if (me == turn) a.tell("link", "closed", why);
             }
@@ -111,9 +129,17 @@ class Link {
         socket = null;
         out = null;
         if (s == null) { if (o != null) o.shutdown(); return; }
+        final CountDownLatch l = shut = new CountDownLatch(1);
         o.execute(new Runnable() { // after anything still waiting to be sent
-            @Override public void run() { try { s.close(); } catch (Exception e) { } }
+            @Override public void run() { try { s.close(); } catch (Exception e) { } l.countDown(); }
         });
         o.shutdown();
+        new Thread(new Runnable() { // but a send that hangs must not keep the band busy
+            @Override public void run() {
+                try { if (l.await(1200, TimeUnit.MILLISECONDS)) return; } catch (InterruptedException e) { }
+                try { s.close(); } catch (Exception e) { }
+                l.countDown();
+            }
+        }).start();
     }
 }

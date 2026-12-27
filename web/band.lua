@@ -72,9 +72,9 @@ end
 local function hm(h, m) return string.format("%02d:%02d", h, m) end
 local function read(p) local ok, s = pcall(function() local f=io.open(p,"r") if not f then return nil end local s=f:read("*a") f:close() return s end) return ok and s or nil end
 local function write(p, s) pcall(function() local f=io.open(p,"w") if f then f:write(s) f:close() end end) end
-local function watch(name, fn) -- the band multiplies its own values by 256
+local function watch(name, fn, gone) -- the band multiplies its own values by 256; its largest number means it has no value
   local ok, dm = pcall(require, "dataman")
-  if ok then pcall(dm.subscribe, name, root, function(_, v) pcall(fn, v//256) end) end
+  if ok then pcall(dm.subscribe, name, root, function(_, v) v=v//256 if v>=8388607 or v<=-8388607 then if gone then pcall(gone) end else pcall(fn, v) end end) end
 end
 local function sprite(p, set, n) -- proportional text made of PNG glyphs ("*" stands for the degree sign)
   local o, name, gw = {}, {}, CFG.gw[set]
@@ -93,7 +93,7 @@ end
 local function weather(fn) -- calls fn(values) on every change; codes follow Xiaomi's weather list
   local v = {}
   for k,n in pairs { t="CurrentTemperature", hi="TodayTemperatureMax", lo="TodayTemperatureMin", code="CurrentWeather", hum="CurrentHumidity", uv="CurrentUVIndex", air="CurrentAirQualityIndex" } do
-    watch("weather"..n, function(x) v[k]=x fn(v) end)
+    watch("weather"..n, function(x) if (k=="t" or k=="hi" or k=="lo") and (x>70 or x<-90) then x=nil end v[k]=x fn(v) end, function() v[k]=nil fn(v) end)
   end
 end
 local function rightx(o, s, size, x) o:set { x=math.floor(x-strw(s)*size/1000+0.5), text=s } end
@@ -119,7 +119,7 @@ local function topline(y, heavy) -- the readouts picked in the app, centred as o
       x = x+q.w+22
     end
   end
-  local function on(k, name, f) for _,q in ipairs(S) do if q.k==k then watch(name, function(v) val[k]=f(v) lay() end) break end end end
+  local function on(k, name, f) for _,q in ipairs(S) do if q.k==k then watch(name, function(v) val[k]=f(v) lay() end, function() val[k]=nil lay() end) break end end end
   on("steps","healthStepCount",comma) on("battery","systemStatusBattery",function(v) return math.max(0,math.min(100,v)).."%" end)
   on("heart","healthHeartRate",function(v) return v>0 and tostring(v) or "--" end) on("temp","weatherCurrentTemperature",function(v) return v.."°" end)
   return lay
@@ -424,7 +424,8 @@ local function face()
     if icon~=k then icon=k ic:set { src=src("i_"..(k=="dusk" and (c==1 and "part" or "clear") or k)) } end
     local a, b = date(), V.t and V.t.."*" or "--" b=b:gsub("%*","°")
     local w1, w2 = strw(a)*24//1000, strw(b)*24//1000 local x = 168-(w1+w2+50)//2
-    da:set { x=x, text=a } ic:set { x=x+w1+8 } te:set { x=x+w1+50, text=b }
+    local has = V.t or c show(ic, has)
+    if has then da:set { x=x, text=a } ic:set { x=x+w1+8 } te:set { x=x+w1+50, text=b } else mid(da, a, 24) shown[da]=nil te:set { text="" } name="No weather" end
     mid(name_l, name, 20)
   end
   weather(function(v) V=v draw() end)
@@ -1497,7 +1498,7 @@ local function feed(kind, fn) -- fn(text, share of full)
   elseif kind=="heart" then watch("healthHeartRate", function(v) if v>0 then fn(tostring(v), (v-40)/140) end end)
   elseif kind=="hum" then watch("weatherCurrentHumidity", function(v) fn(v.."%", v/100) end)
   elseif kind=="uv" then watch("weatherCurrentUVIndex", function(v) fn(tostring(v), v/11) end)
-  else watch("weatherCurrentTemperature", function(v) fn(v.."°", 0) end) end
+  else watch("weatherCurrentTemperature", function(v) fn(v.."°", 0) end, function() fn("--°", 0) end) end
 end
 local function readout(kind, x, y, size, color, tail)
   local l = label(X,0,y,size,color) mid(l,"--",size,x) feed(kind, function(s) mid(l,s..(tail or ""),size,x) end)

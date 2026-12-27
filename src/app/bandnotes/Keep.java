@@ -40,7 +40,8 @@ public class Keep extends Service {
         @Override public void onReceive(Context c, Intent i) {
             String a = String.valueOf(i.getAction());
             if (a.equals(BACK)) { show(); return; }
-            if (a.equals(TICK)) { h.tell("app", "tick", ""); return; }
+            if (a.equals(TICK)) { again(); h.tell("app", "tick", ""); return; }
+            if (a.equals("android.intent.action.SCREEN_ON")) { h.tell("app", "lit", ""); return; }
             if (a.equals("android.bluetooth.adapter.action.STATE_CHANGED")) { if (i.getIntExtra("android.bluetooth.adapter.extra.STATE", 0) == 12) h.tell("app", "near", ""); return; }
             BluetoothDevice d = i.getParcelableExtra("android.bluetooth.device.extra.DEVICE");
             if (d != null) h.tell("app", "near", d.getAddress());
@@ -52,13 +53,17 @@ public class Keep extends Service {
         h = Hub.get(this);
         IntentFilter f = new IntentFilter("android.bluetooth.device.action.ACL_CONNECTED");
         f.addAction("android.bluetooth.adapter.action.STATE_CHANGED");
+        f.addAction("android.intent.action.SCREEN_ON");
         IntentFilter t = new IntentFilter(TICK);
         t.addAction(BACK);
-        if (Build.VERSION.SDK_INT >= 33) { registerReceiver(heard, f, 2); registerReceiver(heard, t, 4); } // the first two only come from Android itself
+        if (Build.VERSION.SDK_INT >= 33) { registerReceiver(heard, f, 2); registerReceiver(heard, t, 4); } // these only come from Android itself
         else { registerReceiver(heard, f); registerReceiver(heard, t); }
         tick = PendingIntent.getBroadcast(this, 1, new Intent(TICK).setPackage(getPackageName()), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        ((AlarmManager) getSystemService("alarm")).setInexactRepeating(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 900000, 900000, tick);
+        again();
     }
+
+    /** The next look at the band and the weather, also while the phone sleeps. */
+    private void again() { ((AlarmManager) getSystemService("alarm")).setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + 600000, tick); }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
         NotificationManager m = (NotificationManager) getSystemService("notification");

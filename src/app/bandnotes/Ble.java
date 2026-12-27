@@ -20,15 +20,33 @@ class Ble extends BluetoothGattCallback {
     private final ArrayDeque<Object[]> todo = new ArrayDeque<Object[]>(); // { characteristic, bytes } or { descriptor }
     private BluetoothGatt gatt;
     private boolean busy, open, dead, asked;
-    private int mtu = 23;
+    private int mtu = 23, tries, stuck;
+    private BluetoothDevice device;
     private final boolean zepp;
     Ble(Hub a, boolean zepp) { this.a = a; this.zepp = zepp; }
 
-    synchronized void open(BluetoothDevice d) { gatt = d.connectGatt(a.app, false, this, BluetoothDevice.TRANSPORT_LE); }
+    synchronized void open(BluetoothDevice d) {
+        if (dead) return;
+        device = d;
+        a.hold(true);
+        gatt = d.connectGatt(a.app, false, this, BluetoothDevice.TRANSPORT_LE);
+    }
+
+    /** Android often drops the first try for no reason (status 133); a fresh one usually works. */
+    private boolean oncemore() {
+        if (dead || open || ++tries > 2) return false;
+        gatt.close();
+        todo.clear();
+        busy = asked = false;
+        mtu = 23;
+        a.main.postDelayed(new Runnable() { @Override public void run() { open(device); } }, 700 * tries);
+        return true;
+    }
 
     @Override public synchronized void onConnectionStateChange(BluetoothGatt g, int status, int state) {
+        if (g != gatt && gatt != null && tries > 0) return;
         if (state == BluetoothProfile.STATE_CONNECTED) { if (!g.requestMtu(512)) find(g); }
-        else if (state == BluetoothProfile.STATE_DISCONNECTED) end("disconnected " + status);
+        else if (state == BluetoothProfile.STATE_DISCONNECTED && !oncemore()) end("disconnected " + status);
     }
 
     @Override public synchronized void onMtuChanged(BluetoothGatt g, int m, int status) { if (status == 0) mtu = m; find(g); }
@@ -75,7 +93,7 @@ class Ble extends BluetoothGattCallback {
         if (busy || dead) return;
         Object[] t = todo.poll();
         if (t == null) return;
-        if (t[0] instanceof String) { open = true; a.tell("link", "open", t[0] + ":" + Math.max(20, mtu - 3)); next(); return; }
+        if (t[0] instanceof String) { open = true; a.hold(false); a.tell("link", "open", t[0] + ":" + Math.max(20, mtu - 3)); next(); return; }
         busy = true;
         boolean ok;
         if (t[0] instanceof BluetoothGattDescriptor) {
@@ -88,7 +106,10 @@ class Ble extends BluetoothGattCallback {
             c.setValue((byte[]) t[1]);
             ok = gatt.writeCharacteristic(c);
         }
-        if (!ok) end("write failed");
+        if (ok) { stuck = 0; return; }
+        if (++stuck > 8) { end("write failed"); return; }
+        todo.addFirst(t); // Android was still busy; a moment later it takes it
+        a.main.postDelayed(new Runnable() { @Override public void run() { synchronized (Ble.this) { busy = false; next(); } } }, 60);
     }
 
     @Override public synchronized void onDescriptorWrite(BluetoothGatt g, BluetoothGattDescriptor d, int status) { busy = false; next(); }
@@ -116,6 +137,7 @@ class Ble extends BluetoothGattCallback {
 
     synchronized void close() {
         dead = true;
+        a.hold(false);
         todo.clear();
         if (gatt != null) { gatt.disconnect(); gatt.close(); }
     }

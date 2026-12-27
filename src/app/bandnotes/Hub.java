@@ -26,7 +26,7 @@ class Hub {
     volatile MainActivity act;
     volatile boolean shown;
     WebView web;
-    private final PowerManager.WakeLock awake;
+    private final PowerManager.WakeLock awake, line;
 
     private Hub(Context c) {
         app = c.getApplicationContext();
@@ -40,6 +40,8 @@ class Hub {
         look = new Look(this);
         awake = ((PowerManager) app.getSystemService("power")).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bandstudio:band");
         awake.setReferenceCounted(false);
+        line = ((PowerManager) app.getSystemService("power")).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bandstudio:line");
+        line.setReferenceCounted(false);
     }
 
     static Hub get(Context c) {
@@ -70,6 +72,9 @@ class Hub {
     static void loose(WebView w) {
         if (w != null && w.getParent() != null) ((ViewGroup) w.getParent()).removeView(w);
     }
+
+    /** Keeps the phone awake while it reaches for the band. */
+    void hold(boolean on) { try { if (on) line.acquire(35000); else if (line.isHeld()) line.release(); } catch (RuntimeException e) { } }
 
     /** Closes the page and the line. */
     void drop() {
