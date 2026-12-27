@@ -20,6 +20,8 @@ class Hub {
     final Tune tune;
     final Rings rings;
     final Finder finder;
+    final Net net;
+    final Look look;
     volatile String insets = "24,0,0";
     volatile MainActivity act;
     volatile boolean shown;
@@ -34,6 +36,8 @@ class Hub {
         tune = new Tune(this);
         rings = new Rings(this);
         finder = new Finder(this);
+        net = new Net(this);
+        look = new Look(this);
         awake = ((PowerManager) app.getSystemService("power")).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bandstudio:band");
         awake.setReferenceCounted(false);
     }
@@ -55,6 +59,7 @@ class Hub {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setTextZoom(100);
+        s.setMediaPlaybackRequiresUserGesture(false); // the camera picture starts by itself
         web.setWebViewClient(new Client(this));
         web.setWebChromeClient(new Chrome(this));
         web.addJavascriptInterface(new Bridge(this), "Phone");

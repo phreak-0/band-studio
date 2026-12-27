@@ -17,8 +17,10 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
     Hub hub;
     WebView web;
     private FrameLayout frame;
+    SignIn sign;
+    int low;
     private boolean light, island;
-    private int top;
+    int top;
     ValueCallback<Uri[]> picker;
 
     @Override protected void onCreate(Bundle state) {
@@ -41,6 +43,7 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
         frame.addView(web);
         frame.setOnApplyWindowInsetsListener(this);
         setContentView(frame);
+        sign = new SignIn(this, frame);
         web.evaluateJavascript("window.theme&&theme();window.takeShared&&takeShared()", null); // when the page was already running
     }
 
@@ -69,6 +72,7 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
         if (hub.act == this) {
             hub.act = null;
             hub.ctx.setBaseContext(hub.app);
+            if (sign.open()) sign.cancel();
             frame.removeAllViews();
             if (!Keep.running) hub.drop();
         }
@@ -100,6 +104,7 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
         boolean keyboard = bottom > 120 * d;
         v.setPadding(0, 0, 0, keyboard ? bottom : 0);
         if (w.getSystemWindowInsetTop() > 0) top = w.getSystemWindowInsetTop(); // stays the same while the status bar is hidden, so nothing jumps
+        low = keyboard ? 0 : bottom;
         hub.insets = Math.round(top / d) + "," + (keyboard ? 0 : Math.round(bottom / d)) + "," + (keyboard ? 1 : 0) + "," + Math.round(w.getSystemWindowInsetLeft() / d) + "," + Math.round(w.getSystemWindowInsetRight() / d);
         web.evaluateJavascript("window.insets&&insets(" + hub.insets + ")", null);
         return w.consumeSystemWindowInsets();
@@ -136,6 +141,7 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
     }
 
     @Override public void onBackPressed() {
+        if (sign.back()) return;
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 }

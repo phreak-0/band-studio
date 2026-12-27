@@ -35,10 +35,12 @@ const le=n=>[n&255,n>>8&255];
 // kinds of line: 'spp' (classic Bluetooth, packet version 1 or 2), 'ble2' (same version 2 packets) and 'ble1' (one message at a time)
 class Band{
  constructor(o){Object.assign(this,{write:o.write,on:o.on||(()=>{}),keys:o.keys,phone:o.phone||{},T:o.timeout||8000,kind:o.kind||'spp',mtu:o.mtu||244,buf:new Uint8Array(0),v2:o.kind==='ble2',v1:false,seq:0,n:o.kind==='ble1'?1:0,win:16,ready:false,wait:[],file:null,q:[],out:null,rx:{},fly:[]})}
- // version question, session start, then sign-in; resolves with the key that worked
- async open(){
+ // the first words on the line, before any key
+ async hello(){
   if(this.kind==='spp')await this.step('version',()=>this.write(u8([0xba,0xdc,0xfe,0,0xc0,3,0,0,0,0,0xef])),'The band didn’t answer');
-  if(this.v2)await this.step('session',()=>this.write(frame(2,0,u8([1,1,3,0,1,0,0,2,2,0,0,0xfc,3,2,0,32,0,4,2,0,0x10,0x27]))),'The band didn’t start a session');
+  if(this.v2)await this.step('session',()=>this.write(frame(2,0,u8([1,1,3,0,1,0,0,2,2,0,0,0xfc,3,2,0,32,0,4,2,0,0x10,0x27]))),'The band didn’t start a session');}
+ // version question, session start, then sign-in; resolves with the key that worked
+ async open(){await this.hello();
   const mine=crypto.getRandomValues(new Uint8Array(16)),a=await this.ask(1,26,[[3,[[30,[[1,mine]]]]]]),err=get(a,3,3)??get(a,3,8),wn=get(a,3,31,1),mac=get(a,3,31,2);
   if(!wn)throw Object.assign(Error(err===4?'The band says it belongs to another phone':'The band refused the sign-in'),{code:'refused',err});
   let good;for(const k of this.keys){const s=derive(unhex(k),mine,wn);if(same(hmac(s.dk,cat(wn,mine)),mac)){this.k=s;good=k;break}}

@@ -197,7 +197,7 @@ class Bridge {
     @JavascriptInterface public String allowed() {
         int health = 0;
         if (from(34)) { health = 1; for (String p : Health.ASK) if (has(p)) health = 2; }
-        return "{\"near\":" + (!from(31) || has(NEAR)) + ",\"health\":" + health + ",\"on\":" + h.link.on() + ",\"api\":" + Build.VERSION.SDK_INT + ",\"model\":" + org.json.JSONObject.quote(Build.MODEL) + "}";
+        return "{\"camera\":" + has("android.permission.CAMERA") + ",\"near\":" + (!from(31) || has(NEAR)) + ",\"health\":" + health + ",\"on\":" + h.link.on() + ",\"api\":" + Build.VERSION.SDK_INT + ",\"model\":" + org.json.JSONObject.quote(Build.MODEL) + "}";
     }
 
     private static final String NEAR = "android.permission.BLUETOOTH_CONNECT";
@@ -207,12 +207,22 @@ class Bridge {
             @Override public void run() { final MainActivity a = h.act; if (a == null) return;
                 if (what.equals("near") && !from(31) || what.equals("health") && !from(34)) { h.tell("asked", what, ""); return; }
                 String p = "android.permission.";
+                if (what.equals("camera")) { a.requestPermissions(new String[] { p + "CAMERA" }, 11); return; }
                 if (what.equals("post")) { if (from(33)) a.requestPermissions(new String[] { p + "POST_NOTIFICATIONS" }, 11); else h.tell("asked", what, ""); return; }
-                a.requestPermissions(what.equals("near") ? new String[] { NEAR } : what.equals("calls") ? new String[] { p + "READ_PHONE_STATE", p + "ANSWER_PHONE_CALLS", p + "READ_CALL_LOG", p + "READ_CONTACTS" }
+                a.requestPermissions(what.equals("near") ? new String[] { NEAR, p + "BLUETOOTH_SCAN" } : what.equals("calls") ? new String[] { p + "READ_PHONE_STATE", p + "ANSWER_PHONE_CALLS", p + "READ_CALL_LOG", p + "READ_CONTACTS" }
                     : what.equals("place") ? new String[] { p + "ACCESS_FINE_LOCATION", p + "ACCESS_COARSE_LOCATION" } : Health.ASK, 11);
             }
         });
     }
+
+    /** Pairing without Mi Fitness: Xiaomi's servers, its sign-in page, and the watch nearby. */
+    @JavascriptInterface public void net(String id, String json) { h.net.go(id, json); }
+    /** A watch that was reset has forgotten this phone, so the phone's old pairing is of no use any more. */
+    @JavascriptInterface public void unpair(String mac) { h.link.unpair(mac); }
+    @JavascriptInterface public void netStop() { h.net.stop(); }
+    @JavascriptInterface public void signIn(final String url) { h.main.post(new Runnable() { @Override public void run() { MainActivity a = h.act; if (a != null) a.sign.show(url, a.top, a.low); else h.tell("signin", "closed", ""); } }); }
+    @JavascriptInterface public void signOut() { h.main.post(new Runnable() { @Override public void run() { MainActivity a = h.act; if (a != null) a.sign.close(); } }); }
+    @JavascriptInterface public void look(final String mac) { h.main.post(new Runnable() { @Override public void run() { if (mac.matches("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}")) h.look.start(mac); else h.look.stop(); } }); }
 
     @JavascriptInterface public String bands() { return h.link.bands(); }
     @JavascriptInterface public void link(String mac, String mode) { h.link.open(mac, mode); }

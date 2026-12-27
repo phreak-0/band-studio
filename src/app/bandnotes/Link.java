@@ -47,6 +47,13 @@ class Link {
         return l.toString();
     }
 
+    void unpair(String mac) {
+        try {
+            BluetoothDevice d = adapter().getRemoteDevice(mac);
+            if (d.getBondState() != BluetoothDevice.BOND_NONE) BluetoothDevice.class.getMethod("removeBond").invoke(d);
+        } catch (Exception e) { }
+    }
+
     private volatile Ble ble;
 
     /** mode: "spp" for classic Bluetooth, "ble" for low energy. */
