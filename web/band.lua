@@ -386,9 +386,9 @@ local function face()
   -- iPhone-style layout on top
   local clock = sprite(clockv,"c",5)
   local da, ic, te = label(clockv,0,38,24,WHITE), pic(clockv,0,36,"i_clear"), label(clockv,0,38,24,WHITE)
-  local name_l, hl = label(clockv,0,398,20,WHITE), label(clockv,0,424,20,0xE3E3E8)
-  local function gauge(x, set) local o, l, last = pic(clockv,x,382,set.."0"), label(clockv,0,382+37-14,20,WHITE), 0 mid(l,"--",20,x+37)
-    return function(p, s) local i=math.floor(math.max(0,math.min(1,p))*20+0.5) if i~=last then last=i o:set { src=src(set..i) } end mid(l,s,20,x+37) end end
+  local name_l = label(clockv,0,406,20,WHITE)
+  local function gauge(x, set) local o, l, last, was = pic(clockv,x,382,set.."0"), sprite(clockv,"n",4), 0
+    return function(p, s) local i=math.floor(math.max(0,math.min(1,p))*20+0.5) if i~=last then last=i o:set { src=src(set..i) } end if s~=was then was=s l(s,x+37,407) end end end
   local ba, st = gauge(20,"b"), gauge(242,"s")
   watch("systemStatusBattery", function(v) v=math.max(0,math.min(100,v)) ba(v/100, tostring(v)) end)
   watch("healthStepCount", function(v) st(v/CFG.goal, v>=10000 and (v//1000).."k" or v>=1000 and string.format("%.1fk",v/1000) or tostring(v)) end)
@@ -425,7 +425,7 @@ local function face()
     local a, b = date(), V.t and V.t.."*" or "--" b=b:gsub("%*","°")
     local w1, w2 = strw(a)*24//1000, strw(b)*24//1000 local x = 168-(w1+w2+50)//2
     da:set { x=x, text=a } ic:set { x=x+w1+8 } te:set { x=x+w1+50, text=b }
-    mid(name_l, name, 20) mid(hl, V.hi and V.lo and "H "..V.hi.."  L "..V.lo or "", 20)
+    mid(name_l, name, 20)
   end
   weather(function(v) V=v draw() end)
   for i,k in ipairs{"RiseHour","RiseMinute","SetHour","SetMinute"} do -- sunrise and sunset, straight from the band

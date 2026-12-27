@@ -129,7 +129,7 @@ const SET={
  band:{t:'Is this your band?',p:'',go:'Continue'},
  key:{t:'Find the auth key',p:'Your band only talks to apps that know its key. Mi Fitness writes that key in its log, and Band Studio can read it from there.',go:'Find the key'},
  pair:{t:'Pair your watch',p:'',go:'Sign in and pair'},
- phone:{t:'Use it without Mi Fitness',p:'Get notifications, calls, music, weather and workout maps on your band, also when this app is closed. Android asks for a few permissions, and you can switch each part off later.',go:'Turn on',done:()=>PHONE.any(),run:()=>PHONE.all()},
+ phone:{t:'Use it without Mi Fitness',p:(LITE?'Get calls, weather and workout maps':'Get notifications, calls, music, weather and workout maps')+' on your band, also when this app is closed. Android asks for a few permissions, and you can switch each part off later.',go:'Turn on',done:()=>PHONE.any(),run:()=>PHONE.all()},
  health:{t:'Sleep and history',p:'Your band only keeps what Mi Fitness hasn’t read yet. For the rest, turn on Health Connect in Mi Fitness, then let Band Studio read it.',go:'Allow Health Connect',done:()=>can().health===2,run:()=>askFor('health')},
  end:{t:'You’re all set',p:'',go:'Done'}};
 let byLog=false,hits=[],keyMsg='',keyBad=false,checking=false;
