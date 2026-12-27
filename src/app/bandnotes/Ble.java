@@ -16,14 +16,14 @@ import java.util.UUID;
 class Ble extends BluetoothGattCallback {
     private static final String TAIL = "-0000-1000-8000-00805f9b34fb";
     private static final UUID SERVICE = UUID.fromString("0000fe95" + TAIL), CONFIG = UUID.fromString("00002902" + TAIL);
-    private final MainActivity a;
+    private final Hub a;
     private final ArrayDeque<Object[]> todo = new ArrayDeque<Object[]>(); // { characteristic, bytes } or { descriptor }
     private BluetoothGatt gatt;
     private boolean busy, open, dead, asked;
     private int mtu = 23;
-    Ble(MainActivity a) { this.a = a; }
+    Ble(Hub a) { this.a = a; }
 
-    synchronized void open(BluetoothDevice d) { gatt = d.connectGatt(a, false, this, BluetoothDevice.TRANSPORT_LE); }
+    synchronized void open(BluetoothDevice d) { gatt = d.connectGatt(a.app, false, this, BluetoothDevice.TRANSPORT_LE); }
 
     @Override public synchronized void onConnectionStateChange(BluetoothGatt g, int status, int state) {
         if (state == BluetoothProfile.STATE_CONNECTED) { if (!g.requestMtu(512)) find(g); }

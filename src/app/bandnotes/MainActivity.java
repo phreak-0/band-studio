@@ -9,46 +9,56 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 
-/** One screen: the bundled page. The app has no internet permission, so nothing it reads can leave the phone. */
+/** One screen: the bundled page, which the Hub keeps. */
 public class MainActivity extends Activity implements View.OnApplyWindowInsetsListener {
-    volatile String insets = "24,0,0";
+    Hub hub;
     WebView web;
+    private FrameLayout frame;
+    private boolean light, island;
+    private int top;
     ValueCallback<Uri[]> picker;
-    final Link link = new Link(this);
 
     @Override protected void onCreate(Bundle state) {
         requestWindowFeature(1); // no title bar
         super.onCreate(state);
-        web = new WebView(this);
+        hub = Hub.get(this);
+        hub.act = this;
+        hub.ctx.setBaseContext(this);
+        web = hub.page();
+        Hub.loose(web);
         web.setBackgroundColor(dark() ? 0xFF000000 : 0xFFF2F2F7);
         getWindow().setStatusBarColor(0);
         getWindow().setNavigationBarColor(0);
+        android.view.WindowManager.LayoutParams p = getWindow().getAttributes();
+        p.layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+        getWindow().setAttributes(p);
         getWindow().setNavigationBarContrastEnforced(false);
         bars(!dark());
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setTextZoom(100);
-        web.setWebChromeClient(new Chrome(this));
-        web.addJavascriptInterface(new Bridge(this), "Phone");
-        FrameLayout frame = new FrameLayout(this);
+        frame = new FrameLayout(this);
         frame.addView(web);
         frame.setOnApplyWindowInsetsListener(this);
         setContentView(frame);
-        web.loadUrl("file:///android_asset/index.html");
+        web.evaluateJavascript("window.theme&&theme();window.takeShared&&takeShared()", null); // when the page was already running
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        hub.shown = true;
+        hub.tell("app", "show", "");
+        Keep.start(this); // while the app is open Android also allows location for workouts
+    }
+
+    @Override protected void onStop() {
+        hub.tell("app", "hide", "");
+        hub.shown = false;
+        super.onStop();
     }
 
     /** Hands something to the page: tell("link", "open", "") calls phoneEvent(...) there. */
-    void tell(String kind, String what, String text) {
-        final String js = "window.phoneEvent&&phoneEvent(" + org.json.JSONObject.quote(kind) + "," + org.json.JSONObject.quote(what) + "," + org.json.JSONObject.quote(text) + ")";
-        runOnUiThread(new Runnable() {
-            @Override public void run() { web.evaluateJavascript(js, null); }
-        });
-    }
+    void tell(String kind, String what, String text) { hub.tell(kind, what, text); }
 
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] results) {
         super.onRequestPermissionsResult(request, names, results);
@@ -56,7 +66,12 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
     }
 
     @Override protected void onDestroy() {
-        link.close();
+        if (hub.act == this) {
+            hub.act = null;
+            hub.ctx.setBaseContext(hub.app);
+            frame.removeAllViews();
+            if (!Keep.running) hub.drop();
+        }
         super.onDestroy();
     }
 
@@ -66,8 +81,16 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
 
     /** Content runs behind transparent system bars; only the icon colour changes. */
     void bars(boolean light) {
+        this.light = light;
         setTheme(light ? android.R.style.Theme_DeviceDefault_Light : android.R.style.Theme_DeviceDefault); // date and time pickers follow the app's own look
-        getWindow().getDecorView().setSystemUiVisibility(0x700 | (light ? 0x2010 : 0));
+        getWindow().getDecorView().setSystemUiVisibility(0x700 | (light ? 0x2010 : 0) | (island ? 0x1004 : 0));
+    }
+
+    /** Hides the status bar while a message is shown around the camera. */
+    void island(boolean on) {
+        if (island == on) return;
+        island = on;
+        getWindow().getDecorView().setSystemUiVisibility(0x700 | (light ? 0x2010 : 0) | (on ? 0x1004 : 0));
     }
 
     /** Status and navigation bar heights go to the page; the keyboard shrinks it. */
@@ -76,8 +99,9 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
         int bottom = w.getSystemWindowInsetBottom();
         boolean keyboard = bottom > 120 * d;
         v.setPadding(0, 0, 0, keyboard ? bottom : 0);
-        insets = Math.round(w.getSystemWindowInsetTop() / d) + "," + (keyboard ? 0 : Math.round(bottom / d)) + "," + (keyboard ? 1 : 0);
-        web.evaluateJavascript("window.insets&&insets(" + insets + ")", null);
+        if (w.getSystemWindowInsetTop() > 0) top = w.getSystemWindowInsetTop(); // stays the same while the status bar is hidden, so nothing jumps
+        hub.insets = Math.round(top / d) + "," + (keyboard ? 0 : Math.round(bottom / d)) + "," + (keyboard ? 1 : 0);
+        web.evaluateJavascript("window.insets&&insets(" + hub.insets + ")", null);
         return w.consumeSystemWindowInsets();
     }
 

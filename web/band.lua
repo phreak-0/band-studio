@@ -102,7 +102,7 @@ local function comma(n) return (tostring(n):reverse():gsub("(%d%d%d)","%1,"):rev
 local function topline(y) -- the readouts picked in the app, centred as one line
   local S, val, seen = {}, {}, nil
   for i,k in ipairs(CFG.top) do
-    S[i] = { k=k, i=k~="date" and pic(clockv,0,y+2,"i_"..k) or nil, l=label(clockv,0,y,22,WHITE) }
+    S[i] = { k=k, i=k~="date" and pic(clockv,0,y+2,"i_"..k) or nil, l=label(clockv,0,y,22,CFG.tc or WHITE) }
   end
   local function lay()
     local w, key = (#S-1)*22, ""
@@ -1246,6 +1246,224 @@ local function face()
   end
   if IDX and #NOTES>4 then local m=box(clockv,16,424,304,46,GREY,23) local t=label(m,0,12,20,WHITE) mid(t,"All "..#NOTES.." notes",20,152) tap(m, function() open_list() end) end
   return function(h,m) clock(hm(h,m),26,38,"left") txt(d, date()) end
+end
+--@flapper
+local function press(o, fn, up) -- reacts at once; the area keeps the touch, so holding doesn't open the band's menu
+  o:add_flag(CLICKABLE) o:clear_flag(lvgl.FLAG.EVENT_BUBBLE)
+  o:onevent(lvgl.EVENT.ALL, function(_, code)
+    if code==lvgl.EVENT.PRESSED then pcall(fn) elseif up and (code==lvgl.EVENT.RELEASED or code==lvgl.EVENT.PRESS_LOST) then pcall(up) end
+  end)
+  return o
+end
+local function face()
+  local FILE = "/data/bandflap.txt"
+  local best = tonumber((read(FILE) or ""):match("%d+")) or 0
+  pic(clockv,0,0,"bg")
+  local GAP, STEP, P = 158, 196, {}
+  for i=1,3 do P[i]={ x=400+i*STEP, a=pic(clockv,-80,0,"top"), b=pic(clockv,-80,0,"low"), gy=200 } end
+  pic(clockv,0,430,"ground")
+  local birds = { pic(clockv,78,200,"b1"), pic(clockv,78,200,"b2") } show(birds[2],false)
+  local score, t, msg, sub = label(clockv,0,52,54,WHITE), label(clockv,0,16,20,WHITE), label(clockv,0,120,34,WHITE), label(clockv,0,364,20,WHITE)
+  local on, wait, y, v, n, speed, frame = false, 0, 220, 0, 0, 3.4, 0
+  local function put(p) move(p.a, p.x, p.gy-300) move(p.b, p.x, p.gy+GAP) end
+  local function hole() return math.random(96, 246) end
+  local function reset() for i,p in ipairs(P) do p.x=330+i*STEP p.gy=hole() p.done=false put(p) end y,v,n,speed=220,-7,0,3.4 mid(score,"0",54) mid(msg,"",34) mid(sub,"",20) end
+  local function over()
+    on, wait = false, 18
+    local new = n>best if new then best=n write(FILE, tostring(n)) end
+    mid(msg, new and "New best!" or "Ouch!", 34) mid(sub,"Best "..best..". Tap to fly again",20)
+  end
+  local function flap() if on then v=-8.4 elseif wait<=0 then reset() on=true end end
+  local function step()
+    if opened then return end
+    frame=frame+1
+    if not on then
+      if wait>0 then wait=wait-1 if y<396 then v=v+0.9 y=math.min(396,y+v) move(birds[1],78,y) move(birds[2],78,y) end
+      elseif n==0 and frame%2==0 then y=214+10*math.sin(frame/9) move(birds[1],78,y) move(birds[2],78,y) end
+      return
+    end
+    v=math.min(12,v+0.86) y=y+v if y<0 then y,v=0,0 end
+    local up = v<1 and frame%6<3 or v>=5 if birds.up~=up then birds.up=up show(birds[1],not up) show(birds[2],up) end
+    move(birds[1],78,y) move(birds[2],78,y)
+    for _,p in ipairs(P) do
+      p.x=p.x-speed
+      if p.x<PX-66 then p.x=p.x+STEP*3 p.gy=hole() p.done=false end
+      put(p)
+      if not p.done and p.x+60<78 then p.done=true n=n+1 mid(score,tostring(n),54) speed=math.min(5.4,3.4+n*0.05) end
+      if p.x<78+38 and p.x+60>78+8 and (y+7<p.gy or y+36>p.gy+GAP) then return over() end
+    end
+    if y>392 then over() end
+  end
+  math.randomseed(os.time())
+  for i,p in ipairs(P) do p.x=-500 put(p) end
+  mid(msg,"Sky Flap",34) mid(sub,"Tap to fly. Best "..best,20)
+  press(box(clockv,0,64,336,416), flap)
+  TIMERS[#TIMERS+1]=lvgl.Timer { period=33, cb=function() pcall(step) end }
+  return function(h,m) mid(t, hm(h,m), 20) end
+end
+--@hopper
+local function press(o, fn, up)
+  o:add_flag(CLICKABLE) o:clear_flag(lvgl.FLAG.EVENT_BUBBLE)
+  o:onevent(lvgl.EVENT.ALL, function(_, code)
+    if code==lvgl.EVENT.PRESSED then pcall(fn) elseif up and (code==lvgl.EVENT.RELEASED or code==lvgl.EVENT.PRESS_LOST) then pcall(up) end
+  end)
+  return o
+end
+local function face()
+  local FILE = "/data/bandhop.txt"
+  local best = tonumber((read(FILE) or ""):match("%d+")) or 0
+  pic(clockv,0,0,"bg")
+  local N, P = 8, {}
+  for i=1,N do P[i]={ s=pic(clockv,-90,0,"p1"), m=pic(clockv,-90,0,"p2"), c=pic(clockv,-90,0,"p3"), j=pic(clockv,-90,0,"spring"), k=1, x=0, y=0, vx=0 } end
+  local me = { pic(clockv,150,300,"me1"), pic(clockv,150,300,"me2") } show(me[2],false)
+  local t, score, msg, sub = label(clockv,24,20,22,WHITE), label(clockv,0,20,22,WHITE), label(clockv,0,120,34,WHITE), label(clockv,0,170,20,WHITE)
+  local on, wait, x, y, vx, vy, dir, high, frame = false, 0, 148, 330, 0, 0, 0, 0, 0
+  local function put(p) move(p.k==1 and p.s or p.k==2 and p.m or p.c, p.x, p.y) if p.sp then move(p.j, p.x+22, p.y-14) end end
+  local function hide(p) move(p.s,-500,0) move(p.m,-500,0) move(p.c,-500,0) move(p.j,-500,0) end
+  local function fresh(p, y0)
+    hide(p) local hard=math.min(1,high/9000) local r=math.random()
+    p.k = r<0.12+hard*0.28 and 2 or r<0.2+hard*0.45 and 3 or 1
+    p.x, p.y, p.vx, p.gone = math.random(6,266), y0, p.k==2 and (math.random(0,1)*2-1)*(1.4+hard*1.6) or 0, false
+    p.sp = p.k==1 and math.random(1,9)==1 put(p)
+  end
+  local function points() return math.floor(high/10) end
+  local function say() local s=comma(points()) rightx(score, s, 22, 312) end
+  local function reset()
+    high=0 for i,p in ipairs(P) do fresh(p, 452-(i-1)*60) end
+    P[1].k, P[1].x, P[1].sp, P[1].vx = 1, 134, false, 0 hide(P[1]) put(P[1])
+    x,y,vx,vy,dir = 148,380,0,-15,0 mid(msg,"",34) mid(sub,"",20) say()
+  end
+  local function over() on,wait=false,18 local n=points() local new=n>best if new then best=n write(FILE,tostring(n)) end mid(msg,new and "New best!" or "Missed it!",34) mid(sub,"Best "..comma(best)..". Tap to jump again",20) end
+  local function steer(d) if on then dir=d vx=d*math.max(6.2,math.abs(vx)) elseif wait<=0 then reset() on=true end end
+  local function step()
+    if opened then return end
+    frame=frame+1
+    if not on then if wait>0 then wait=wait-1 end return end
+    if dir~=0 then vx=dir*math.min(8.4,math.abs(vx)+0.5) else vx=vx*0.95 end
+    x=x+vx if x<-30 then x=330 elseif x>330 then x=-30 end
+    vy=vy+0.72 local py=y y=y+vy
+    if vy>0 then for _,p in ipairs(P) do
+      if not p.gone and py+42<=p.y+5 and y+42>=p.y and x+34>p.x+2 and x+8<p.x+62 then
+        if p.k==3 then p.gone=true hide(p) end
+        vy = p.sp and x+26>p.x+14 and -23 or -15 y=p.y-42 break
+      end
+    end end
+    if y<190 then
+      local d=190-y y=190 high=high+d say()
+      for _,p in ipairs(P) do p.y=p.y+d if p.y>484 then local top=484 for _,q in ipairs(P) do if q~=p and q.y<top then top=q.y end end fresh(p, top-math.random(50, 62+math.floor(math.min(26,high/500)))) else if not p.gone then put(p) end end end
+    end
+    for _,p in ipairs(P) do if p.vx~=0 then p.x=p.x+p.vx if p.x<4 or p.x>268 then p.vx=-p.vx end put(p) end end
+    local down=vy>-6 if me.d~=down then me.d=down show(me[1],down) show(me[2],not down) end
+    move(me[1],x,y) move(me[2],x,y)
+    if y>490 then over() end
+  end
+  math.randomseed(os.time())
+  for i,p in ipairs(P) do fresh(p, 452-(i-1)*60) end P[1].x,P[1].k,P[1].sp,P[1].vx=134,1,false,0 hide(P[1]) put(P[1]) move(me[1],144,410)
+  mid(msg,"Moon Hop",34) mid(sub,"Press left or right to steer",20) say()
+  press(box(clockv,0,60,168,420), function() steer(-1) end, function() if dir<0 then dir=0 end end)
+  press(box(clockv,168,60,168,420), function() steer(1) end, function() if dir>0 then dir=0 end end)
+  TIMERS[#TIMERS+1]=lvgl.Timer { period=33, cb=function() pcall(step) end }
+  return function(h,m) txt(t, hm(h,m)) end
+end
+--@muncher
+local function press(o, fn)
+  o:add_flag(CLICKABLE) o:clear_flag(lvgl.FLAG.EVENT_BUBBLE)
+  o:onevent(lvgl.EVENT.ALL, function(_, code) if code==lvgl.EVENT.PRESSED then pcall(fn) end end)
+  return o
+end
+local function face()
+  local FILE, C, OX, OY = "/data/bandmunch.txt", 24, 12, 64
+  local best = tonumber((read(FILE) or ""):match("%d+")) or 0
+  local MAP = CFG.map
+  local function open(c, r) local s=MAP[r+1] return s and s:sub(c+1,c+1)~="#" and s:sub(c+1,c+1)~="" end
+  pic(clockv,0,0,"bg")
+  local dots, left = {}, 0
+  for r=0,#MAP-1 do for c=0,12 do local k=MAP[r+1]:sub(c+1,c+1)
+    if k=="." or k=="o" then dots[r*13+c]={ o=disc(clockv, OX+c*C+12, OY+r*C+12, k=="o" and 6 or 2, k=="o" and ACC or 0xFFE9C9), big=k=="o" } end end end
+  local DX, DY = { 1,-1,0,0 }, { 0,0,1,-1 } -- right, left, down, up
+  local foes = {} for i=1,3 do foes[i]={ n=pic(clockv,0,0,"foe"..i), s=pic(clockv,0,0,"scared"), home={ 5+(i-1), 7 } } end
+  local me = { a=pic(clockv,0,0,"gulp1"), b=pic(clockv,0,0,"gulp2") }
+  local t, score, msg = label(clockv,24,20,22,WHITE), label(clockv,0,20,22,WHITE), label(clockv,0,436,22,WHITE)
+  local on, wait, n, lives, level, fear, want, frame, combo = false, 0, 0, 3, 1, 0, 1, 0, 0
+  local function say() rightx(score, comma(n), 22, 312) end
+  local function hearts() mid(msg, "Level "..level.."    Lives "..lives, 22) end
+  local function at(o, p, sh) local x, y = OX+(o.c+DX[o.d]*o.p)*C-sh, OY+(o.r+DY[o.d]*o.p)*C-sh move(p, x, y) end
+  local function place_all()
+    me.c, me.r, me.d, me.p, me.go = 6, 11, 1, 0, false want=1
+    for i,f in ipairs(foes) do f.c, f.r, f.d, f.p, f.out = f.home[1], f.home[2], i%2+1, 0, i*24 end
+    fear=0
+  end
+  local function draw()
+    at(me, me.a, 2) at(me, me.b, 2)
+    local bite=me.go and frame%8<4 if me.bite~=bite then me.bite=bite show(me.a,not bite) show(me.b,bite and true or false) end
+    for _,f in ipairs(foes) do local sc=fear>0 and not f.back and not (fear<45 and frame%10<5)
+      if f.sc~=sc then f.sc=sc show(f.n,not sc) show(f.s,sc) end at(f, sc and f.s or f.n, 1) end
+  end
+  local function fill() left=0 for _,d in pairs(dots) do d.gone=false show(d.o,true) left=left+1 end end
+  local function start() n,lives,level=0,3,1 fill() place_all() say() hearts() on=true end
+  local function over() on,wait=false,20 local new=n>best if new then best=n write(FILE,tostring(n)) end mid(msg, new and "New best! Tap to play" or "Game over. Tap to play", 22) end
+  local function turn(d) want=d if not on and wait<=0 then start() want=d end end
+  local function eat()
+    local d=dots[me.r*13+me.c]
+    if d and not d.gone then d.gone=true show(d.o,false) left=left-1 n=n+(d.big and 50 or 10) say()
+      if d.big then fear=math.max(110,230-level*20) combo=0 for _,f in ipairs(foes) do f.back=false end end
+      if left==0 then level=level+1 wait=14 fill() place_all() hearts() end
+    end
+  end
+  local function walk(o, v, choose)
+    if o.p==0 then choose(o) if not o.go then return end end
+    o.p=o.p+v
+    if o.p>=1 then o.c, o.r, o.p = o.c+DX[o.d], o.r+DY[o.d], 0 return true end
+  end
+  local function mine(o)
+    if open(o.c+DX[want], o.r+DY[want]) then o.d=want end
+    o.go=open(o.c+DX[o.d], o.r+DY[o.d])
+  end
+  local function hunt(o)
+    o.go=true local list, b, bd = {}, nil, nil
+    for d=1,4 do local back=(d==1 and o.d==2) or (d==2 and o.d==1) or (d==3 and o.d==4) or (d==4 and o.d==3)
+      if not back and open(o.c+DX[d], o.r+DY[d]) then list[#list+1]=d
+        local e=math.abs(o.c+DX[d]-me.c)+math.abs(o.r+DY[d]-me.r) if fear>0 and not o.back then e=-e end
+        if not bd or e<bd then b,bd=d,e end end end
+    if #list==0 then o.d=(o.d%2==1) and o.d+1 or o.d-1 return end
+    o.d = math.random(1,100)<=math.min(88, 42+level*8) and b or list[math.random(1,#list)]
+  end
+  local function step()
+    if opened then return end
+    frame=frame+1
+    if wait>0 then wait=wait-1 return end
+    if not on then return end
+    if me.p>0 and ((want==1 and me.d==2) or (want==2 and me.d==1) or (want==3 and me.d==4) or (want==4 and me.d==3)) then me.c, me.r, me.p, me.d = me.c+DX[me.d], me.r+DY[me.d], 1-me.p, want end
+    if walk(me, 0.17, mine) then eat() if wait>0 then draw() return end end
+    if fear>0 then fear=fear-1 if fear==0 then for _,f in ipairs(foes) do f.back=false end end end
+    for _,f in ipairs(foes) do
+      if f.out>0 then f.out=f.out-1 else walk(f, (fear>0 and not f.back) and 0.08 or math.min(0.155, 0.105+level*0.01), hunt) end
+      local dx=(f.c+DX[f.d]*f.p)-(me.c+DX[me.d]*me.p) local dy=(f.r+DY[f.d]*f.p)-(me.r+DY[me.d]*me.p)
+      if dx*dx+dy*dy<0.4 then
+        if fear>0 and not f.back then combo=combo+1 n=n+100*2^combo//1 n=math.floor(n) say() f.c, f.r, f.d, f.p, f.out, f.back = f.home[1], f.home[2], 1, 0, 30, true
+        else lives=lives-1 if lives==0 then draw() return over() end wait=20 place_all() hearts() break end
+      end
+    end
+    draw()
+  end
+  math.randomseed(os.time())
+  fill() place_all() draw() say() mid(msg,"Press a side to start",22)
+  press(box(clockv,0,56,112,424), function() turn(2) end) press(box(clockv,224,56,112,424), function() turn(1) end)
+  press(box(clockv,112,56,112,190), function() turn(4) end) press(box(clockv,112,246,112,234), function() turn(3) end)
+  TIMERS[#TIMERS+1]=lvgl.Timer { period=33, cb=function() pcall(step) end }
+  return function(h,m) txt(t, hm(h,m)) end
+end
+--@custom
+local function face()
+  pic(clockv,0,0,"bg")
+  local top = #CFG.top>0 and topline(CFG.infoy)
+  local a, b = sprite(clockv,"c",CFG.two==1 and 2 or 5), CFG.two==1 and sprite(clockv,"c",2)
+  local d = CFG.datey and label(clockv,0,CFG.datey,24,CFG.tc)
+  return function(h,m)
+    if top then top() end
+    if b then a(string.format("%02d",h),168,CFG.y) b(string.format("%02d",m),168,CFG.y2) else a(hm(h,m),168,CFG.y) end
+    if d then mid(d, date(), 24) end
+  end
 end
 --@main
 local ok, update = pcall(face)

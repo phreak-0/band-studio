@@ -49,7 +49,7 @@ class Health {
         return p != null && (p.contains("xiaomi") || p.contains("mifitness"));
     }
 
-    static String all(MainActivity a) throws Exception {
+    static String all(android.content.Context a) throws Exception {
         HealthConnectManager m = (HealthConnectManager) a.getSystemService("healthconnect");
         JSONObject o = new JSONObject();
         if (m == null) return o.toString();

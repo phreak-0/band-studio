@@ -36,3 +36,12 @@ Moon and Mars height maps: Planet Pixel Emporium, James Hastings-Trew (planetpix
 Snowy Peaks: rendered for this app from NASA SRTM elevation data (public domain) of Ama Dablam, Nepal.
 
 Weather skies: photographs from Poly Haven (polyhaven.com) by Greg Zaal, Jarod Guest, Dimitrios Savva and others, CC0. Cropped and regraded. Raindrops, snow, mist and lightning made for this app.
+
+----
+
+Weather data by Open-Meteo.com, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Map data © OpenStreetMap contributors, available under the Open Database License (https://www.openstreetmap.org/copyright).
+
+----
+
+The faces under "By Hassan Shakil" are his work, included unchanged under the MIT License: https://watchfaces.ihassn.com and https://github.com/hassan-xsf/watchfaces

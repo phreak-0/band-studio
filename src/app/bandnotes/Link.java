@@ -17,14 +17,14 @@ import org.json.JSONObject;
 @SuppressWarnings("MissingPermission")
 class Link {
     private static final UUID SERIAL = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
-    private final MainActivity a;
+    private final Hub a;
     private volatile BluetoothSocket socket;
     private volatile int turn;
     private ExecutorService out;
-    Link(MainActivity a) { this.a = a; }
+    Link(Hub a) { this.a = a; }
 
     private BluetoothAdapter adapter() {
-        BluetoothManager m = (BluetoothManager) a.getSystemService("bluetooth");
+        BluetoothManager m = (BluetoothManager) a.app.getSystemService("bluetooth");
         return m == null ? null : m.getAdapter();
     }
 

@@ -8,10 +8,12 @@ import android.webkit.WebView;
 
 /** Opens the system file picker for the page. */
 class Chrome extends WebChromeClient {
-    private final MainActivity a;
-    Chrome(MainActivity a) { this.a = a; }
+    private final Hub h;
+    Chrome(Hub h) { this.h = h; }
 
     @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
+        MainActivity a = h.act;
+        if (a == null) return false;
         if (a.picker != null) a.picker.onReceiveValue(null);
         a.picker = cb;
         try {

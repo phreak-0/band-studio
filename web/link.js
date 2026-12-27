@@ -89,25 +89,59 @@ class Band{
  async noAlarm(id){await this.ask(17,4,[[19,[[5,[[1,id]]]]]],4000).catch(e=>{if(e.code!=='silent')throw e})}
 
  // faces: what is on the band, switching, removing, and sending a new one
- async faces(){const l=get(await this.ask(4,0),6,1);return list(l,1).map(x=>({id:str(get(x,1)||u8([])),name:str(get(x,2)||u8([])),on:!!get(x,3),own:!!get(x,4)}))}
+ async faces(){const l=get(await this.ask(4,0),6,1);return list(l,1).map(x=>({id:str(get(x,1)||u8([])),name:str(get(x,2)||u8([])),on:!!get(x,3),own:!!get(x,4),color:str(get(x,7)instanceof Uint8Array?get(x,7):u8([])),show:list(x,10).flatMap(v=>typeof v==='number'?[v]:[...v])}))}
  async show(id){for(let i=0;i<4;i++){await this.ask(4,1,[[6,[[2,id]]]],4000).catch(e=>{if(e.code!=='silent')throw e});if((await this.faces()).some(f=>f.id===id&&f.on))return true;await new Promise(r=>setTimeout(r,this.T/10))}return false}
  async remove(id){await this.ask(4,2,[[6,[[2,id]]]],4000).catch(e=>{if(e.code!=='silent')throw e})}
  async flash(id,bin,tell=()=>{}){if(this.kind!=='spp')throw Object.assign(Error('Faces can’t be sent to this watch'),{code:'no'});
   const s=get(await this.ask(4,4,[[6,[[6,[[1,id],[2,bin.length]]]]]]),6,5)||0;if(s)throw Object.assign(Error(s===2?'That face is already on the band':'The band didn’t want the face (code '+s+'). It may be full: remove a face and try again.'),{code:s===2?'dup':'no'});
-  const sum=md5(bin),a=get(await this.ask(22,0,[[24,[[1,[[1,16],[2,sum],[3,bin.length]]]]]],15000),24,2),no=get(a,2)||0,from=get(a,4)||0,size=Math.min(get(a,5)||2048,60000);if(!a||no||from>bin.length)throw Object.assign(Error('The band didn’t start the transfer (code '+no+')'),{code:'no'});
-  const body=cat([0,16],sum,enc32(bin.length),bin.slice(from)),all=cat(body,enc32(crc32(body))),P=size-4,N=Math.ceil(all.length/P);
+  await this.upload(16,bin,tell);
+  for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,this.T/16));let l=[];try{l=await this.faces()}catch(e){if(e.code==='closed')throw e}if(l.some(f=>f.id===id))return this.show(id)}throw Object.assign(Error('The face was sent, but the band didn’t keep it. It may be full.'),{code:'lost'})}
+ async upload(type,bin,tell=()=>{}){if(this.up)throw Object.assign(Error('The band is still receiving something else'),{code:'busy'});this.up=true;try{
+  const sum=md5(bin),a=get(await this.ask(22,0,[[24,[[1,[[1,type],[2,sum],[3,bin.length]]]]]],15000),24,2),no=get(a,2)||0,from=get(a,4)||0,size=Math.min(get(a,5)||2048,60000);if(!a||no||from>bin.length)throw Object.assign(Error('The band didn’t start the transfer (code '+no+')'),{code:'no'});
+  const body=cat([0,type],sum,enc32(bin.length),bin.slice(from)),all=cat(body,enc32(crc32(body))),P=size-4,N=Math.ceil(all.length/P);
   for(let i=0;i<N;i++){if(this.dead)throw this.dead;const part=cat(le(N),le(i+1),all.slice(i*P,(i+1)*P));
    if(this.v1){this.write(this.old(5,1,this.seal(part,0)));await new Promise(r=>setTimeout(r,i%4?0:25))}
    else{while(this.fly.length>=this.win)await this.room();const q=this.seq++;this.fly.push(q&255);this.write(frame(3,q,cat([2,1],part)))}
    tell((i+1-this.fly.length)/N)}
-  while(this.fly.length)await this.room();tell(1);
-  for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,this.T/16));let l=[];try{l=await this.faces()}catch(e){if(e.code==='closed')throw e}if(l.some(f=>f.id===id))return this.show(id)}throw Object.assign(Error('The face was sent, but the band didn’t keep it. It may be full.'),{code:'lost'})}
+  while(this.fly.length)await this.room();tell(1)}finally{this.up=false}}
  room(){return new Promise((ok,no)=>{const n=this.fly.length,t=setTimeout(()=>{this.more=null;no(Object.assign(Error('The band stopped answering during the transfer'),{code:'silent'}))},this.T*2);this.more=()=>{if(this.dead){clearTimeout(t);this.more=null;return no(this.dead)}if(this.fly.length<n){clearTimeout(t);this.more=null;ok()}}})}
+ // ---- from the phone: notifications, calls, music, weather, time and place
+ note(n){this.send(7,0,[[9,[[3,[[1,[[1,n.pkg],[2,n.app||n.pkg],[3,cut(n.title,120)],[4,''],[5,cut(n.text,600)],[6,stamp(n.when)],[7,n.id],[8,n.call?1:null],[11,n.call?0:null],[12,n.key||null]]]]]]]])}
+ unnote(l){this.send(7,1,[[9,[[4,l.map(n=>[1,[[1,n.id],[2,n.pkg],[4,n.key??null]]])]]]])}
+ call(name,number){this.note({pkg:'phone',app:'phone',title:name||'Incoming call',text:number||' ',id:0,call:true})}
+ callEnd(){this.unnote([{id:0,pkg:'phone'}])}
+ iconOk(pkg){this.send(7,15,[[9,[[14,[[1,pkg]]]]]])}
+ music(m){this.send(18,1,[[20,[[1,m.state?[[1,m.state],[2,m.vol],[4,cut(m.track,160)],[5,cut(m.artist,120)],[6,Math.round(m.pos)||0],[7,Math.round(m.dur)||0]]:[[1,0],[2,m.vol||0]]]]]])}
+ clock(d,zone,h12){const jan=new Date(d.getFullYear(),0,1).getTimezoneOffset(),jul=new Date(d.getFullYear(),6,1).getTimezoneOffset(),std=Math.max(jan,jul),now=d.getTimezoneOffset();this.send(2,3,[[4,[[4,[[1,[[1,d.getFullYear()],[2,d.getMonth()+1],[3,d.getDate()]]],[2,[[1,d.getHours()],[2,d.getMinutes()],[3,d.getSeconds()],[4,d.getMilliseconds()]]],[3,[[1,zig(-std/15)],[2,zig((std-now)/15)],[3,zone]]],[4,h12?1:0]]]]]])}
+ weather(w){const meta=[[1,iso(w.at)],[2,''],[3,w.place],[4,w.key],[5,1]],u=(v,n)=>[[1,n],[2,zig(v)]],air=u(w.aqi||0,'Unknown'),rg=(a,b)=>[[1,zig(a)],[2,zig(b)]],send=(s,x)=>this.send(10,s,[[12,x]]);
+  this.send(10,10,[[12,[[6,[[1,w.f?2:1]]]]]]);send(7,[[5,[[1,w.key],[2,w.place]]]]);
+  send(0,[[1,[[1,meta],[2,w.code],[3,u(w.temp,'℃')],[4,u(w.hum,'%')],[5,u(w.wind,String(w.dir))],[6,u(w.uv,'')],[7,air],[8,u8([])],[9,{float:(w.hpa||1013)*100}]]]]);
+  send(1,[[2,[[1,meta],[2,w.days.map(x=>[1,[[1,air],[2,rg(x.code,x.code)],[3,rg(x.max,x.min)],[4,'℃'],[5,[[1,iso(x.rise)],[2,iso(x.set)]]]]])]]]]);
+  send(2,[[2,[[1,meta],[2,w.hours.map(x=>[1,[[1,u(0,'Unknown')],[2,rg(0,x.code)],[3,rg(0,x.temp)],[4,'℃'],[6,u(x.wind,String(x.dir))]]])]]]])}
+ // a workout led by the phone: 0 start, 1 pause, 2 resume, 3 stop. Resolves with the band's answer, 0 means yes
+ static MAIN={2:22,15:22,1:null,6:23};
+ sportMsg(state,w,ids,main){const d=new Date(),now=d.getTimezoneOffset(),std=Math.max(new Date(d.getFullYear(),0,1).getTimezoneOffset(),new Date(d.getFullYear(),6,1).getTimezoneOffset());return[[10,[[20,[[1,w.start],[2,[[1,zig(-std/15)],[2,zig((std-now)/15)],[3,w.zone],[4,'']]],[3,w.sport],[4,state],[5,ids],[6,2],[9,main||null]]]]]]}
+ async sport(state,w){const none=u8([]),id=cat(enc32(w.start),[-new Date().getTimezoneOffset()/15&255,0,128|w.sport<<2&127]);const go=async(ids,main)=>{const m=await this.ask(8,26,this.sportMsg(state,w,ids,main),5000),r=get(m,10,21);if(!r){this.on('msg',8,26,m);return 0}const got=get(r,2);if(got?.length)w.ids=got;return get(r,1)||0};
+  if(state)return go(w.ids||none,w.main).catch(e=>{if(e.code==='closed')throw e;return-1});
+  let c;try{c=await go(none)}catch(e){if(e.code==='closed')throw e;if(await this.running())return 0;await this.ask(8,30,[[10,[[25,[[1,w.sport],[2,2]]]]]],3000).catch(x=>{if(x.code==='closed')throw x});try{c=await go(id)}catch(x){if(x.code==='closed')throw x;return await this.running()?0:-1}}
+  if(c===4&&Band.MAIN[w.sport]){w.main=Band.MAIN[w.sport];try{c=await go(none,w.main)}catch(e){if(e.code==='closed')throw e;c=-1}}return c}
+ async running(){try{return!!get(await this.ask(8,29,[],3000),10,24,1)}catch(e){if(e.code==='closed')throw e;return false}}
+ sportOk(ids){this.send(8,26,[[10,[[21,[[1,0],[2,ids||u8([])],[4,2],[5,2]]]]]])}
+ // the numbers for the band's own workout screen
+ sportShow(n){const v=k=>n[k]?Math.round(n[k]):null;this.send(8,49,[[10,[[41,[[1,Math.round(n.sec)||0],[2,v('heart')||0],[3,v('kcal')||0],[4,Math.round(n.metres)||0],[5,v('pace')],[6,v('avg')],[7,v('steps')]]]]]])}
+ // 0: position found, 3: not allowed on this phone
+ gps(state,x){this.send(8,30,[[10,[[26,[[1,state],[2,2],[3,x]]]]]])}
+ at(p){this.send(8,48,[[10,[[40,[[1,2],[2,Math.round(p.t)],[3,dbl(p.lon)],[4,dbl(p.lat)],[5,dbl(p.alt||0)],[6,{float:p.speed||0}],[7,{float:p.bear||0}]]]]]])}
  // everything the band still holds from the last two days; records stay on the band, so Mi Fitness gets them too
  async health(now=Date.now()/1000,tell=()=>{}){const ids=new Map(),add=b=>{const l=get(b,10,2);if(l)for(let i=0;i+7<=l.length;i+=7){const x=l.slice(i,i+7);ids.set(hex(x),x)}};
   add(await this.ask(8,1,[[10,[[5,[[1,0]]]]]]));try{add(await this.ask(8,2))}catch(e){if(e.code==='closed')throw e}
-  const todo=[...ids.values()].map(idOf).filter(q=>!q.sport&&q.ts>now-60*3600&&q.ts<now+86400).sort((a,b)=>a.ts-b.ts),out=[];let n=0;for(const q of todo){tell(n++,todo.length);try{const r=parse(await this.record(q.raw));if(r)out.push(r)}catch(e){if(e.code==='closed')throw e}}return out}
+  this.ids=[...ids.values()].map(idOf);const todo=this.ids.filter(q=>!q.sport&&q.ts>now-60*3600&&q.ts<now+86400).sort((a,b)=>a.ts-b.ts),out=[];let n=0;for(const q of todo){tell(n++,todo.length);try{const r=parse(await this.record(q.raw));if(r)out.push(r)}catch(e){if(e.code==='closed')throw e}}return out}
+ // workouts of the last month: the summary and, when the band recorded it, the route
+ async workouts(have=new Set(),now=Date.now()/1000){const out=[],bad=[];for(const q of(this.ids||[]).filter(q=>q.sport&&(q.det===1||q.det===2)&&q.ts>now-30*86400&&!have.has(hex(q.raw))).sort((a,b)=>a.ts-b.ts||a.det-b.det))try{const b=await this.record(q.raw);out.push({id:hex(q.raw),ts:q.ts,sport:q.sub,...(q.det===2?{route:route(q,b)}:summary(q,b))})}catch(e){if(e.code==='closed')break;bad.push(e)}return out}
 }
+const cut=(s,n)=>{s=String(s??'');let b=utf(s);while(b.length>n){s=[...s].slice(0,-Math.max(1,b.length-n>>2)).join('');b=utf(s)}return s},two=n=>String(n).padStart(2,0),zig=n=>{n=Math.round(n)||0;return n<0?-2*n-1:2*n},dbl=v=>{const b=new Uint8Array(8);new DataView(b.buffer).setFloat64(0,v,true);return{wire:1,fixed:b}};
+const stamp=ms=>{const d=new Date(ms||Date.now());return d.getFullYear()+two(d.getMonth()+1)+two(d.getDate())+'T'+two(d.getHours())+two(d.getMinutes())+two(d.getSeconds())};
+const iso=s=>{if(!s)return'';const d=new Date(s*1000),o=-d.getTimezoneOffset(),a=Math.abs(o);return`${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}${o<0?'-':'+'}${two(a/60|0)}:${two(a%60)}`};
 function derive(key,mine,wn){const h=hmac(cat(mine,wn),key),l=utf('miwear-auth'),a=hmac(h,cat(l,[1])),b=hmac(h,cat(a,l,[2]));return{dk:a.slice(0,16),ek:a.slice(16,32),dn:b.slice(0,4),en:b.slice(4,8)}}
 const idOf=raw=>{const v=new DataView(raw.buffer,raw.byteOffset);return{raw,ts:v.getUint32(0,true),tz:v.getInt8(4),ver:raw[5],sport:raw[6]>>7,sub:raw[6]>>2&31,det:raw[6]&3}};
 
@@ -126,5 +160,9 @@ function sleep(q,r){if(q.ver<1||q.ver>5)return null;const h=r.take(q.ver===5?2:1
  const run=(n,put)=>{const step=r.u16(),c=r.u16();if(!c)return;const t=q.ver>=2?r.u32():o.start;for(let j=0;j<c;j++){const v=n===1?r.u8():(r.u32(),0);put?.(t+step*j,v)}};try{if(bit(h,i))run(1,(t,v)=>okHr(v)&&o.heart.push([t,v]));i++;if(bit(h,i))run(1,(t,v)=>okPc(v)&&o.spo2.push([t,v]));i++;if(q.ver>=3&&bit(h,i))run(4);
   while(r.left()>=17){if(r.u32()!==0xfffcfafb){r.back(3);continue}r.u8();let t=r.u64();r.u8();const type=r.u8(),n=r.be();t=t>1e17?t/1e9:t>1e14?t/1e6:t>1e11?t/1e3:t;if([2,3,9,12,13,14,15,18].includes(type))continue;const d=r.take(n),be=j=>d[j]<<8|d[j+1];if(type===16&&n>=11)Object.assign(o,{total:be(1),awake:be(3),light:be(5),rem:be(7),deep:be(9)});else if(type===17)for(let j=0;j+1<n;j+=2){const v=be(j);o.stages.push([Math.round(t),['awake','light','deep','rem'][v>>12]||'awake']);t+=(v&4095)*60}}}catch(e){if(!(e instanceof RangeError))throw e}
  if(o.total==null)o.total=Math.round((o.end-o.start)/60);return o}
+function route(q,b){const v=new DataView(b.buffer,b.byteOffset),step={1:12,2:18}[q.ver],o=[];if(step)for(let p=9;p+step<=b.length-4;p+=step){const lon=v.getFloat32(p+4,true),lat=v.getFloat32(p+8,true);if(Math.abs(lat)<=90&&Math.abs(lon)<=180&&(lat||lon))o.push([v.getUint32(p,true),+lat.toFixed(6),+lon.toFixed(6)])}return o}
+// a workout's summary: which numbers come first differs per sport and version, given as [bytes of flags, fields]
+const HEADS={8:[{5:3,7:5,8:6,9:6,10:6},'t s2 h'],16:[{5:4,6:4},'t s2 h'],14:[{3:5,5:5},'t s2 h'],13:[{4:4,6:5,7:5,8:6},'t s2 h'],11:[{3:4,4:4,5:4,6:4},'t s2 n'],7:[{8:7,9:8},'t _4 s2 _4 h'],1:[{3:4,4:4}],2:[{3:4,4:4}],6:[{3:4,4:5},'t d s2 _12 h'],22:[{1:5,2:6,4:7,5:9,6:9,9:13},'y t _4 d _2 s2'],23:[{4:6,5:6,6:7,8:8},'y t _4 d _2 s2'],9:[{6:4,7:5,8:8},'t d s2'],3:[{5:4,9:6,10:8,11:9},'t d s2']};
+function summary(q,b){const[H,F]=HEADS[q.sub]||[],n=H?.[q.ver],o={start:q.ts};if(!n)return o;try{const r=reader(b,8,b.length-4);r.skip(n);for(const f of(F||(q.ver===3?'t d s2 _12 n _2 h':'t d s4 _12 n _2 h')).split(' ')){if(f==='t'){const s=r.u32(),e=r.u32(),a=r.u32();if(Math.abs(s-q.ts)>86400||e<=s||e-s>172800)return o;Object.assign(o,{start:s,end:e,sec:Math.min(a,e-s)||e-s})}else if(f==='d'){const v=r.u32();if(v<1e6)o.metres=v}else if(f[0]==='s'){const v=f==='s2'?r.u16():r.u32();if(v<20000)o.kcal=v}else if(f==='n'){const v=r.u32();if(v<5e5)o.steps=v}else if(f==='h'){const a=r.u8(),m=r.u8();if(a>30&&a<=m&&m<250){o.hr=a;o.hrMax=m}}else if(f==='y')r.u16();else r.skip(+f.slice(1))}}catch(e){if(!(e instanceof RangeError))throw e}return o}
 function manual(q,r){const o={kind:'minutes',start:q.ts,steps:[],heart:[],spo2:[],stress:[],metres:0,kcal:0},A={17:'heart',18:'spo2',19:'stress'},B={2:'spo2',3:'stress'};if(q.ver===1&&r.u8()!==255||q.ver>2)return null;try{for(;;){const t=r.u32(),k=(q.ver===1?B:A)[r.u8()];if(!k)break;const v=r.u8();if(v&&v<255)o[k].push([t,v])}}catch(e){if(!(e instanceof RangeError))throw e}return o}
 return{Band,sha,hmac,ccm,ctr,open,md5,enc,dec,get,put,set,list,hex,unhex,parse,cat}})();
