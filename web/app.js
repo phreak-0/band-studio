@@ -39,6 +39,7 @@ const FACES=[
  ['numerals','Numerals','Apple','Soft, heavy numbers from edge to edge.','#ff9f0a',['accent']],
  ['halo','Halo','Retro','A soft ring of light, with a dot that circles once a minute.','#64d2ff',['accent']],
  ['modules','Modules','Retro','Weather, steps and battery on one tidy glass board.','#30d158',['accent','sync']],
+ ['notepad','Notes','Apps','Your notes on your wrist. Write them here, then read them on the band.','#ffd60a',['notes','accent']],
  ['math','Math Rush','Apps','Solve sums before the bar runs out. It gets harder as you score.','#30d158',['accent','level']],
  ['pet','Pixel Pet','Apps','A pixel friend that lives on your band. Feed it, play with it, and take it for a walk.','#ff9f0a',['pet']],
  ['horizon','Horizon','Xiaomi','A landscape that moves from sunrise to starlight with your day.','#ffd08a',[]],
@@ -64,9 +65,10 @@ const FACES=[
 const SHELF=[['Super wallpapers','Wallpaper','Super wallpaper'],['Popular','Popular','Popular'],['Apple style','Apple','Apple style'],['Xiaomi style','Xiaomi','Xiaomi style'],['Pixel style','Pixel','Pixel style'],['Apps and games','Apps','App'],['Retro and more','Retro','Face']],catName=c=>SHELF.find(x=>x[1]===c)[2];
 const COLORS=[['#0a84ff','Blue'],['#64d2ff','Cyan'],['#30d158','Green'],['#ffd60a','Yellow'],['#ff9f0a','Orange'],['#ff453a','Red'],['#ff6482','Pink'],['#bf5af2','Purple'],['#ffffff','White']];
 const DAY=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
-let S={notes:[{title:'Welcome',body:'This is a sample note. Tap it to edit, or make a new one.\n\nChoose a face, then tap Install on band.\n\nOn the band, tap the clock three times quickly to open your notes. Tap the right side for the next page and the left side to go back.'}]};
+let S={notes:[{title:'Welcome',body:'This is a sample note. Tap it to edit, or make a new one.\n\nTap Install on band when you’re done.\n\nOn the band, tap a note to read it. Tap the right side for the next page and the left side to go back.'}]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s?.notes)S=s}catch{}
 S.notes=S.notes.map(n=>n.title==='Start here'&&n.body.startsWith('Tap this note to edit it, or make a new one.')?{...n,title:'Welcome',body:'On the band, tap the clock three times quickly to open your notes. Tap the right side for the next page and the left side to go back.'}:n);
+S.notes=S.notes.map(n=>n.title==='Welcome'&&n.body.includes('three times')?{...n,body:'This is a sample note. Tap it to edit, or make a new one.\n\nOn the band, tap a note to read it. Tap the right side for the next page and the left side to go back.'}:n);
 S={size:'20',plain:false,theme:'auto',flat:false,incl:true,fav:[],mine:[],...S,o:S.o||{},th:{}};if(!['auto','light','dark'].includes(S.theme))S.theme='auto';
 const opt=(id,k,d)=>S.o[id]?.[k]??d,setO=(id,k,v)=>{(S.o[id]??={})[k]=v;soon()};
 let timer,cur=-1,face=FACES[0],tab=0,base='root',L,pg=1,photo=null;
@@ -75,17 +77,64 @@ const soon=()=>{clearTimeout(timer);timer=setTimeout(store,300)};
 // ---- the bands: id, name, screen, corner radius
 const BANDS=[['band9pro','Smart Band 9 Pro',336,480,56],['band10pro','Smart Band 10 Pro',336,480,56],['band8pro','Smart Band 8 Pro',336,480,56],['band10','Smart Band 10',212,520,106],['band9','Smart Band 9',192,490,90],['redmi4','Redmi Watch 4',390,450,80],['redmi6','Redmi Watch 6',432,514,80],['s3','Watch S3',466,466,233],['s4','Watch S4',466,466,233]].map(([id,name,w,h,r])=>({id,name,w,h,r}));
 let dev=BANDS.find(b=>b.id===S.dev)||BANDS[0];const own=()=>dev.w===336&&dev.h===480,round=()=>dev.r*2===dev.w&&dev.w===dev.h,tall=()=>dev.h/dev.w>2;
+// Tall bands. m: from this height down, move by this much; st: stacked clock [top, digit height]; im: stretch pictures; bg: move parts of the background; panes: glass
+const TALL={
+ cat:{st:[96,120],m:[[0,0],[120,250],[190,244]]},
+ phosphor:{st:[156,108],m:[[0,76],[50,120],[205,228]],bg:[[50,200,126,422],[204,300,432,528]]},
+ neon:{im:{h:1.25,m:1.25},m:[[0,92],[200,153],[420,215]]},
+ hexhud:{im:{h:1.46,m:1.46},m:[[0,126],[82,133],[160,172],[210,195],[330,224]],bg:[[0,80,126,206],[80,310,206,540],[330,480,554,704]]},
+ mission:{im:{d:1.5},m:[[0,120],[90,126],[130,146],[170,168],[240,205]]},
+ quad:{st:[96,112],m:[[0,0],[130,228],[165,232]],bg:[[165,480,397,712]]},
+ ridge:{st:[100,130],m:[[0,0],[130,268],[150,244],[440,262]]},
+ tictac:{m:[[0,96],[100,146],[430,186]]},
+ daily:{st:[116,120],m:[[0,0],[170,220],[230,214]]},
+ pastel:{im:{h:1.45,m:1.45},m:[[0,92],[190,168],[380,228]]},
+ dots:{m:[[0,120],[120,130],[280,176]]},
+ flip:{im:{d:1.35},m:[[0,90],[110,115],[240,160],[310,185],[420,226]],bg:[[18,218,98,368],[218,418,368,638]]},
+ nixie:{m:[[0,90],[220,136],[430,172]]},
+ liquid:{tiles:[[90,290],[392,290]],m:[[0,72],[200,166],[430,252]]},
+ glass:{st:[156,104],m:[[0,0],[200,206],[320,180]],panes:[[20,120,296,336,44],[20,500,140,104,34],[176,500,140,104,34]]},
+ console:{st:[152,104],m:[[0,70],[130,276],[340,256]]},
+ instrument:{m:[[0,112],[80,172],[400,236]],bg:[[80,400,252,572]]},
+ rings:{st:[152,100],m:[[0,74],[165,226]]},
+ perimeter:{m:[[0,172]]},
+ numerals:{im:{h:1.28,m:1.28},m:[[0,96],[240,164]]},
+ modules:{st:[132,84],m:[[0,60],[96,230]],bg:[[98,480,328,710]]},
+ math:{m:[[0,96],[100,140],[205,156],[235,176],[340,190]]},
+ pet:{m:[[0,96],[110,146],[315,184],[375,214]]},
+ horizon:{im:{s:1.3},m:[[0,66],[85,74],[125,86],[170,104]]},
+ photo:{im:{s:1.3},m:[[0,200],[350,208],[390,220],[430,238]]},
+ blocks:{im:{h:1.2,m:1.2},m:[[0,108],[230,146],[410,182]]},
+ calculator:{m:[[0,96],[30,114],[100,128],[170,146],[245,164],[320,182],[390,200]]},
+ world:{st:[96,88],m:[[0,0],[90,210],[130,214]]},
+ breathe:{st:[92,88],m:[[0,0],[95,200],[390,212]]},
+ words:{im:{},m:[[0,130],[165,154],[240,178],[390,206]]},
+ minimal:{st:[216,150],m:[[0,0],[270,306]]},
+ bold:{im:{h:1.5,m:1.5},m:[[0,66],[215,154],[410,236]]},aurora:{im:{h:1.5,m:1.5},m:[[0,66],[215,154],[410,236]]},
+ timetable:{st:[110,84],m:[[0,0],[85,222],[125,224]]},
+ countdown:{st:[110,84],m:[[0,0],[120,200],[335,210]],panes:[[22,328,292,196,46],[22,550,292,52,26]]},
+ calendar:{st:[110,84],m:[[0,0],[90,220]]},
+ activity:{im:{s:1.3},m:[[0,120],[80,128],[120,140],[170,145],[230,165],[330,182]]},
+ moon:{st:[326,110],m:[[0,56],[340,250]]},
+ year:{st:[100,84],m:[[0,0],[120,192],[390,206]]},
+ terminal:{m:[[0,112],[100,132],[150,152],[190,172],[230,192],[280,212],[320,232]]},
+ weather:{st:[152,98],m:[[0,76],[370,262]]},
+ notepad:{st:[100,84],m:[[0,0],[90,212],[150,216],[430,236]]}};
 const DIAL=['carbon','heritage','analog','halo','ring','field','orbits'];
 // where a face drawn for 336x480 lands on another screen: scale, left, top (null: it fits as it is)
-function place(id){if(own())return null;const {w,h}=dev,wall=F(id)?.cat==='Wallpaper';let k=round()?.838:Math.min(w/336,h/480),y;
- if(id==='notes');else if(wall){k=tall()?w*.0045:round()?.9:Math.min(w/336,h/480);y=tall()?h*.09:round()?26:0}else if(DIAL.includes(id))k=w/336;else if(id==='cookie'&&round())k=.98;
+function place(id){if(own())return null;const {w,h}=dev;if(tall()&&TALL[id]){const k=w/336;return{k,x:0,y:Math.round((h-824*k)/2),t:TALL[id]}}const wall=F(id)?.cat==='Wallpaper';let k=round()?.838:Math.min(w/336,h/480),y;
+ if(id==='notes');else if(wall){k=tall()?w*.0045:round()?.9:Math.min(w/336,h/480);y=tall()?h*.09:round()?26:0}else if(DIAL.includes(id)||id==='perimeter'&&round())k=w/336;else if(id==='cookie'&&round())k=.98;
  return{k,x:Math.round((w-336*k)/2),y:Math.round(y??(h-480*k)/2)}}
 const wallBox=id=>{const {w,h}=dev;if(tall())return{k:.9,x:Math.round((w-302.4)/2),y:h-432};const k=w/336;return{k,x:0,y:Math.round(id==='blackhole'?.56*h-290*k:.585*h-272*k)}};
 // redraw every picture at the size this screen needs; full-screen ones are carried out to the edges
 function refit(id,im,g){const {w,h}=dev,full={},fx={},wall=F(id).cat==='Wallpaper',q=wall?wallBox(id):g,out={},R=v=>Math.max(1,Math.round(v));let fy;
- for(const n in im){const c=im[n],cw=c.width,ch=c.height;
+ for(const n in im){const c=im[n],hi=c.hi||1,cw=c.width/hi,ch=c.height/hi,t=g.t,pre=n.match(/^([a-z]+)\d+$/)?.[1];
+  if(c.tall){full[n]=1;out[n]=canvas(w,h,x=>{x.fillStyle='#000';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(c,0,g.y,w,c.height*g.k)});continue}
+  if(t?.st&&pre==='c'&&c.up){const f=t.st[1]/c.up*g.k;out[n]=canvas(R(cw*f),R(ch*f),x=>{x.imageSmoothingQuality='high';x.drawImage(c,0,0,cw*f,ch*f)});continue}
+  if(t?.im?.[pre]&&/^[a-z]\d$/.test(n)){const v=t.im[pre];out[n]=canvas(R(cw*g.k),R(ch*g.k*v),x=>{x.imageSmoothingQuality='high';x.drawImage(c,0,0,cw*g.k,ch*g.k*v)});continue}
+  const slices=(x,src,q)=>{x.imageSmoothingQuality='high';for(const [a,b,A,B]of t.bg)x.drawImage(src,0,a*q,336*q,(b-a)*q,0,g.y+A*g.k,w,(B-A)*g.k)};
   const spread=(x,X,Y,kk,H)=>{x.imageSmoothingQuality='high';const W=cw*kk,T=ch*kk;if(X>0){x.drawImage(c,0,0,1,ch,0,Y,X+1,T);x.drawImage(c,cw-1,0,1,ch,X+W-1,Y,w-X-W+1,T)}x.drawImage(c,X,Y,W,T);if(Y>0)x.drawImage(x.canvas,0,Math.ceil(Y)+1,w,1,0,0,w,Math.ceil(Y)+1);const b=Math.floor(Y+T);if(b<H)x.drawImage(x.canvas,0,b-2,w,1,0,b-1,w,H-b+1)};
-  if(cw===336&&ch===480){full[n]=1;const cover=['photo','horizon','liquid','pastel'].includes(id);out[n]=canvas(w,h,x=>{if(cover){const kk=Math.max(w/336,h/480);x.imageSmoothingQuality='high';x.drawImage(c,(w-336*kk)/2,(h-480*kk)*.6,336*kk,480*kk)}else if(c.raw){const kk=Math.max(w/336,h/480),base=canvas(w,h,y=>{y.imageSmoothingQuality='high';y.drawImage(c.raw,(w-336*kk)/2,(h-480*kk)/2,336*kk,480*kk)});x.drawImage(base,0,0);for(const [X,Y,W,T,r]of c.panes)(c.fn||frost)(x,base,q.x+X*q.k,q.y+Y*q.k,W*q.k,T*q.k,r*q.k);crush(x.canvas)}else spread(x,q.x,q.y,q.k,h)})}
+  if(cw===336&&ch===480){full[n]=1;const cover=['photo','horizon','liquid','pastel'].includes(id);out[n]=canvas(w,h,x=>{if(cover){const kk=Math.max(w/336,h/480);x.imageSmoothingQuality='high';x.drawImage(c,(w-336*kk)/2,(h-480*kk)*.6,336*kk,480*kk)}else if(t?.bg&&!c.raw){for(let Y=0;Y<h;Y+=6)x.drawImage(c,0,0,336,6,0,Y,w,6);slices(x,c,1);crush(x.canvas)}else if(c.raw){const kk=Math.max(w/336,h/480),base=canvas(w,h,y=>{y.imageSmoothingQuality='high';y.drawImage(c.raw,(w-336*kk)/2,(h-480*kk)/2,336*kk,480*kk)});x.drawImage(base,0,0);if(t?.bg&&c.panes[0]?.[3]===480){slices(x,canvas(672,960,y=>c.fn(y,null,0,0,672,960)),2);crush(x.canvas);return}for(const [X,Y,W,T,r]of t?.panes||c.panes)(c.fn||frost)(x,base,q.x+X*q.k,q.y+Y*q.k,W*q.k,T*q.k,r*q.k);crush(x.canvas)}else spread(x,q.x,q.y,q.k,h)})}
   else if(cw===336&&!tall()){fx[n]=1;out[n]=canvas(w,R(ch*g.k),x=>spread(x,g.x,0,g.k,R(ch*g.k)))}
   else out[n]=canvas(R(cw*g.k),R(ch*g.k),x=>{x.imageSmoothingQuality='high';x.drawImage(c,0,0,cw*g.k,ch*g.k)})}
  return{im:out,full,fx,fy}}
@@ -103,12 +152,13 @@ function layers(id){const D=FRAMES[id],{w,h}=dev,q=own()?{k:1,x:0,y:0}:wallBox(i
  return{im,c:{layers:spec,path,moving:go,...(D.bg?{back:1}:{})}}}
 const mv=(l,q,per)=>!l.mv?{}:l.mv==='loop'?{mv:'loop',p:per,v:+(l.v*q.k).toFixed(2),ph:(l.ph||0)*q.k}:{mv:'sway',ax:+((l.ax||0)*q.k).toFixed(2),ay:+((l.ay||0)*q.k).toFixed(2),t:l.t,ph:l.ph||0};
 const CORE=()=>`-- this screen is ${dev.w}x${dev.h}: positions stay in 336x480 units and are scaled here
-local function mk(k,x,y) return { k=k, x=x, y=y } end
-local CLOCK, NOTES_G = mk(@C), mk(@N)
+local function mk(k,x,y,m) return { k=k, x=x, y=y, m=m } end
+local CLOCK, NOTES_G, STACK = mk(@C), mk(@N), @S
+local function YM(g,y) if not g.m then return y end local d=0 for _,s in ipairs(g.m) do if y>=s[1] then d=s[2] end end return y+d end
 local G, TOP = {}, {}
 local function R(v,g) return math.floor(v*g.k+0.5) end
 local function fitted(o, t, g, top)
-  if t.x then t.x=R(t.x,g)+(top and g.x or 0) end if t.y then t.y=R(t.y,g)+(top and g.y or 0) end
+  if t.x then t.x=R(t.x,g)+(top and g.x or 0) end if t.y then t.y=R(top and YM(g,t.y) or t.y,g)+(top and g.y or 0) end
   if t.w then t.w=math.max(1,R(t.w,g)) end if t.h then t.h=math.max(1,R(t.h,g)) end
   if t.radius then t.radius=R(t.radius,g) end return t
 end
@@ -120,15 +170,25 @@ local function geom(p) return G[p], TOP[p]=="screen" end
 `;
 const sets=t=>{let o='',i=0;const re=/([\w.]+(?:\[[^\]\n]*\])*(?:\.\w+)*):set \{/g;for(let m;(m=re.exec(t));){let d=1,j=re.lastIndex;while(d){const c=t[j++];if(c==='"'){while(t[j]!=='"')j++;j++}else if(c==='{')d++;else if(c==='}')d--}o+=t.slice(i,m.index)+`SET(${m[1]}, {`+sets(t.slice(re.lastIndex,j))+')';i=re.lastIndex=j}return o+t.slice(i)};
 function adapt(code,g,f){const n=place('notes'),L=o=>'{'+Object.keys(o).map(k=>k+'=1').join(',')+'}',rep=(a,b)=>{if(!code.includes(a))throw Error('adapt: '+a);code=code.replace(a,()=>b)};
- rep('local W = {',CORE().replace('@C',[g.k,g.x,g.y].join()).replace('@N',[n.k,n.x,n.y].join())+'local W = {');
- rep('  local o = lvgl.Object(parent, { x=x, y=y, w=w, h=h,','  local g, top = geom(parent)\n  local o = lvgl.Object(parent, { x=R(x,g)+(top and g.x or 0), y=R(y,g)+(top and g.y or 0), w=math.max(1,R(w,g)), h=math.max(1,R(h,g)),');
+ rep('local W = {',CORE().replace('@C',[g.k,g.x,g.y,...(g.t?.m?[lu(g.t.m)]:[])].join()).replace('@S',()=>g.t?.st?lu({y:g.t.st[0],c:g.t.st[1]}):'nil').replace('@N',[n.k,n.x,n.y].join())+'local W = {');
+ rep('  local o = lvgl.Object(parent, { x=x, y=y, w=w, h=h,','  local g, top = geom(parent)\n  local o = lvgl.Object(parent, { x=R(x,g)+(top and g.x or 0), y=R(top and YM(g,y) or y,g)+(top and g.y or 0), w=math.max(1,R(w,g)), h=math.max(1,R(h,g)),');
  rep('radius=r or (color and 16 or 0) })','radius=R(r or (color and 16 or 0),g) })\n  G[o]=g if top then TOP[o]="child" end');
- rep('  return lvgl.Label(parent, { x=x, y=y, text=text or "", text_color=color, text_font=font(size, thin) })','  local g, top = geom(parent)\n  local o = lvgl.Label(parent, { x=R(x,g)+(top and g.x or 0), y=R(y,g)+(top and g.y or 0), text=text or "", text_color=color, text_font=font(R(size,g), thin) })\n  G[o]=g if top then TOP[o]="child" end return o');
+ rep('  return lvgl.Label(parent, { x=x, y=y, text=text or "", text_color=color, text_font=font(size, thin) })','  local g, top = geom(parent)\n  local o = lvgl.Label(parent, { x=R(x,g)+(top and g.x or 0), y=R(top and YM(g,y) or y,g)+(top and g.y or 0), text=text or "", text_color=color, text_font=font(R(size,g), thin) })\n  G[o]=g if top then TOP[o]="child" end return o');
  rep('  local o = p:Image { x=x, y=y, src=src(name) }',`  local g, top = geom(p)
-  local X, Y = R(x,g)+(top and g.x or 0), R(y,g)+(top and g.y or 0)
+  local X, Y = R(x,g)+(top and g.x or 0), R(top and YM(g,y) or y,g)+(top and g.y or 0)
   if FULL[name] then X,Y = 0,0 elseif WIDE[name] then X=0 end
   local o = p:Image { x=X, y=Y, src=src(name) }
   G[o]=g if top then TOP[o]="child" end`);
+ rep('  return function(s, x, y, align)\n',`  return function(s, x, y, align)
+    if STACK and set=="c" and #s==5 and s:sub(3,3)==":" then -- hours over minutes
+      local g = CLOCK local f = STACK.c/CFG.up local cell = (gw.k48 or 0)*f
+      local at = { 168-cell, 168, nil, 168-cell, 168 }
+      for i=1,n do if i==3 or i>5 then show(o[i],false) else local b=s:byte(i)
+        if name[i]~=b then name[i]=b o[i]:set({ src=src(set..b) }) end
+        o[i]:set({ x=R(at[i],g)+g.x, y=R(STACK.y+(i>3 and STACK.c*1.17 or 0),g)+g.y }) show(o[i],true) end end
+      return
+    end
+`);
  rep('local root = box(nil, 0, 0, 336, 480) root:set { bg_opa=lvgl.OPA(100) }',`local FULL, WIDE = ${L(f.full)}, ${L(f.fx)}\nlocal root = whole(nil) G[root]=NOTES_G root:set({ bg_opa=lvgl.OPA(100) })`);
  rep('local clockv = box(root, 0, 0, 336, 480)','local clockv = whole(root) G[clockv]=CLOCK');
  rep('local PX, PW = 0, 336',`local PX, PW = ${Math.ceil(-g.x/g.k)}, ${Math.floor(dev.w/g.k)}`);return sets(code)}
@@ -150,10 +210,10 @@ function config(id){const c={},f=F(id);if(id==='pet')Object.assign(c,{name:line(
  if(id==='cookie')c.dot=parseInt(mix(accent(id),'#ff6b4a',.75).slice(1),16);if(id==='pastel'||id==='cookie'){const a=accent(id);c.tone=parseInt(mix(a,'#000000',.62).slice(1),16);c.ink=parseInt(mix(a,'#ffffff',.7).slice(1),16)}
  if(id==='math')c.level=opt(id,'level',1);
  if(id==='timetable')c.week=week().map(t=>lessons(t)[0]);return c}
-function make(id,notes){const f=F(id),a=accent(id),c=config(id),g=place(id);let im={};const gw=ART[id]?.(im,a,c,photo);if(c.top)topIcons(im,c.top);if(gw){if(gw.off){c.off=gw.off;delete gw.off}c.gw=gw}let fit1;if(g){fit1=refit(id,im,g);im=fit1.im}if(id==='liquid')glassTiles(im,g);if(id==='weather')weatherPics(im,c);if(f.cat==='Wallpaper'){const l=layers(id);Object.assign(im,l.im);Object.assign(c,l.c)}let s=`local CFG=${lu(c).replace(/\}$/,(Object.keys(c).length?',':'')+`accent=0x${a.slice(1)}}`)}\n`,n=0;
- if(notes&&used().length){L=layout(used(),nsize(),S.plain);n=1;let h=0;for(const x of L.pages.join('\f')+L.size)h=(Math.imul(h,31)+x.charCodeAt(0))>>>0;
+function make(id,notes){const f=F(id),a=accent(id),c=config(id),g=place(id);let im={};HI=g?.t?.st?3:1;const gw=ART[id]?.(im,a,c,photo);if(c.top)topIcons(im,c.top);if(gw){if(gw.off){c.off=gw.off;delete gw.off}c.gw=gw}let fit1;if(g){if(g.t?.st)c.up=im.c48.up;if(id==='perimeter'&&round())c.near=1;fit1=refit(id,im,g);im=fit1.im}if(id==='liquid')glassTiles(im,g);if(id==='weather')weatherPics(im,c);if(f.cat==='Wallpaper'){const l=layers(id);Object.assign(im,l.im);Object.assign(c,l.c)}let s=`local CFG=${lu(c).replace(/\}$/,(Object.keys(c).length?',':'')+`accent=0x${a.slice(1)}}`)}\n`,n=0;
+ notes=id==='notepad';if(notes&&used().length){L=layout(used(),nsize(),S.plain);n=1;let h=0;for(const x of L.pages.join('\f')+L.size)h=(Math.imul(h,31)+x.charCodeAt(0))>>>0;
   s+=`local IDX={id="${h}",size=${L.size},lh=${L.lh},rows=${L.rows},total=${L.pages.length},fill=0x${mix(a,'#000000',.4).slice(1)},notes=${lu(L.list)}}\nlocal PAGES={\n${L.pages.map(q).join(',\n')}}\n`}
- const body=PART.core+PART[id]+(n?PART.notes:'')+PART.main+(n?PART.unlock:'')+PART.tick;s+=g?adapt(body,g,fit1):body;return{lua:s,im}}
+ const body=PART.core+(n?PART.notes:'')+PART[id]+PART.main+PART.tick;s+=g?adapt(body,g,fit1):body;return{lua:s,im}}
 // ---- running that same Lua here (fengari + the Band Face Viewer layer), so previews are the real thing
 function start(cv,id,{notes=false,off=0,loop=0}={}){const {w:SW,h:SH}=dev;if(cv.width!==SW||cv.height!==SH){cv.width=SW;cv.height=SH}const c=cv.getContext('2d',{willReadFrequently:true}),{lua:src,im}=make(id,notes),mem=new Map(),hex=v=>'#'+(v>>>0&0xffffff).toString(16).padStart(6,'0'),get=s=>typeof s==='string'?im[s.split('/').pop().replace(/\.png$/,'')]:undefined,fnt=(s,w)=>`${w} ${s*.97}px UI`,box=(x,y,w,h,r)=>{r=Math.max(0,Math.min(r,w/2,h/2));c.beginPath();c.roundRect(x,y,w,h,r)};
  const H={scriptPath:'/f/',screenW:SW,screenH:SH,log:(l,m)=>{if(l==='error'||l==='print')(start.errors??=[]).push(id+': '+m)},hasImg:s=>!!get(s),imgW:s=>get(s)?.width??0,imgH:s=>get(s)?.height??0,measure:(s,z,w)=>{c.font=fnt(z,w);return c.measureText(s).width},
@@ -211,6 +271,8 @@ function options(){const o=$('opts'),id=face.id;o.textContent='';
  if(face.opts.includes('week')){let day=(new Date().getDay()+6)%7;const s=el('div','seg g'),c=el('div','cell'),a=el('textarea','tt');a.setAttribute('aria-label','Lessons');c.append(s);group('Your week',c,a);const h=hint('');const say=()=>{const bad=lessons(a.value)[1];h.className='hint'+(bad.length?' bad':'');h.textContent=bad.length?`Can’t read “${bad[0].slice(0,30)}”. Write it like 08:00-08:50 Math.`:'One lesson per line, like 08:00-08:50 Math.'};
   const load=v=>{day=v;a.value=week()[v];say()};seg(s,DAY.map((d,i)=>[i,d]),day,load);load(day);s.style.fontSize='13px';s.querySelectorAll('button').forEach(b=>b.style.fontSize='13px');a.oninput=()=>{const w=[...week()];w[day]=a.value;setO(id,'week',w);say();refresh()}}
  if(face.opts.includes('cities')){const v=opt(id,'cities',['London','New York','Tokyo']);group('Cities',...[0,1,2].map(i=>{const s=el('select');for(const n in CITIES){const o=el('option','',n);o.selected=n===v[i];s.append(o)}s.onchange=()=>{const w=[...v];w[i]=v[i]=s.value;setO(id,'cities',w);refresh()};return cell('City '+(i+1),s)}));hint('If the clocks change for summer or winter time, install this face again.')}
+ if(face.opts.includes('notes')){const l=el('div');l.id='notes';o.append(el('p','lab','Notes'),l);const st=hint('');st.id='stats';const n=el('button','cell blue','New note');n.onclick=()=>{addNote('','');setTimeout(()=>$('title').focus(),450)};const m=el('button','cell blue','Import a text file');m.onclick=()=>pick('text/*',async f=>addNote(f.name.replace(/\.\w+$/,''),await text(f)));group('',n,m);
+  const z=el('div','seg g'),w=el('div','cell');w.append(z);seg(z,[['20','Small'],['24','Medium'],['30','Large']],S.size,v=>{S.size=v;store();notes();refresh()});group('Text size',w);const c=el('input','sw');c.type='checkbox';c.checked=S.plain;c.onchange=()=>{S.plain=c.checked;store();refresh()};group('',cell('Remove accents',c));hint('Turn this on if ș, ț or ă look wrong on the band. After changing your notes, install this face again.');notes()}
  if(face.opts.includes('goal')){const s=el('div','seg g'),w=el('div','cell');w.append(s);seg(s,[[5000,'5,000'],[8000,'8,000'],[10000,'10,000']],opt(id,'goal',8000),v=>{setO(id,'goal',v);refresh()});group('Daily steps',w)}
  if(face.opts.includes('level')){const s=el('div','seg g'),w=el('div','cell');w.append(s);seg(s,[[1,'Easy'],[2,'Medium'],[4,'Hard']],opt(id,'level',1),v=>{setO(id,'level',v);refresh()});group('Difficulty',w)}
  if(face.opts.includes('sync')){if(id==='weather'){const L=[['Sunny',0,13],['Sunset',0,17.6],['Clear night',0,23],['Partly cloudy',1,13],['Cloudy night',1,23],['Overcast',2,13],['Rain',8,13],['Rainy night',8,23],['Thunderstorm',4,18],['Snow',14,13],['Snowy night',14,23],['Fog',18,9],['Dust',30,14]],s=el('select');s.append(...L.map(([t],i)=>{const o=el('option','',t);o.value=i;o.selected=i===(start.pick??0);return o}));s.onchange=()=>{start.pick=+s.value;[,start.sky,start.hr]=L[start.pick];preview()};group('Try it above',cell('Weather',s))}hint('The preview uses sample values. On the band, weather comes from Mi Fitness, so keep its weather sync turned on.')}
@@ -218,8 +280,7 @@ function options(){const o=$('opts'),id=face.id;o.textContent='';
  if(face.opts.includes('top')){const T=[['date','Date'],['steps','Steps'],['battery','Battery'],['heart','Heart rate'],['temp','Temperature'],['none','Nothing']],pickr=(k,d)=>{const s=el('select');for(const [v,t]of T){const o=el('option','',t);o.value=v;o.selected=v===opt(id,k,d);s.append(o)}s.onchange=()=>{setO(id,k,s.value);refresh()};return s};group('Above the time',cell('First',pickr('top1','date')),cell('Second',pickr('top2','none')))}
  for(const [key,title,list,d]of[['scene','Behind the glass',[['dunes','Dunes'],['storm','Storm'],['canyon','Canyon'],['own','Photo']],'dunes'],['look','Glass',[['clear','Clear'],['frosted','Frosted']],'clear']])if(face.opts.includes(key)){const s=el('div','seg g'),w=el('div','cell');w.append(s);seg(s,list,opt(id,key,d),v=>{setO(id,key,v);refresh();if(key==='scene')options()});const l=group(title,w);if(key==='scene'&&opt(id,'scene','dunes')==='own'){const b=el('button','cell blue',photo?'Choose another photo':'Choose a photo');b.onclick=()=>pick('image/*',usePhoto);l.append(b)}}
  if(face.opts.includes('motion')){const m=el('input','sw');m.type='checkbox';m.checked=opt(id,'motion',true);m.onchange=()=>{setO(id,'motion',m.checked);refresh()};group('Wallpaper',cell('Motion',m));hint('Motion uses more battery. It stops when the screen is off.')}
- if(face.opts.includes('accent')){const d=el('div','dots line');dots(d,id);group('Color',d)}
- const w=el('input','sw');w.type='checkbox';w.checked=S.incl;w.disabled=!used().length;w.onchange=()=>{S.incl=w.checked;soon();refresh()};const c=cell('',w),g=el('span','g','Include my notes');g.append(el('small','',used().length?`${used().length} selected in Notes`:'No notes selected'));c.prepend(g);group('Notes',c);hint(['pet','math','calculator','breathe','tictac','cat'].includes(id)?'On the band, tap near the top of the screen three times quickly to open them.':'On the band, tap the clock three times quickly to open them.')}
+ if(face.opts.includes('accent')){const d=el('div','dots line');dots(d,id);group('Color',d)}}
 function dots(d,id){d.textContent='';for(const [c,n]of COLORS){const b=el('button');b.style.background=c;b.setAttribute('aria-label',n);b.setAttribute('aria-pressed',accent(id)===c);b.onclick=()=>{setO(id,'accent',c);dots(d,id);glow();refresh()};d.append(b)}}
 const glow=()=>$('detail').style.setProperty('--glow',accent(face.id));
 function detail(){$('dn').textContent=face.name;$('dd').textContent=face.desc;glow();heart();options();when='now';preview();detailMore();replay($('live').closest('.band'),'swap')}
@@ -242,7 +303,7 @@ async function build(id,notes){await ready1(id);const {lua,im}=make(id,notes),fi
  let h=0;for(const [n,b]of files){for(let i=0;i<b.length;i+=3)h=(Math.imul(h,31)+b[i])>>>0;h=(h+n.length)>>>0}return pack(files,String(167300000+h%600000),F(id).name,rle(pv,dev.w,dev.h))}
 let last;$('raw').onclick=async()=>{const e=P.save(last[1].replace(/[^\w]+/g,'-').toLowerCase()+'-'+dev.id+'.face','application/octet-stream',await b64(new Blob([last[0]])));$('dm').className=e?'err':'';$('dm').textContent=e||'Saved to Downloads. Open it with Gadgetbridge and tap Install.'};
 async function deliver(bin,name,id){last=[bin,name];$('rawb').hidden=dev.id==='band9pro';let err='';try{err=P.save('band-face.zip','application/zip',await b64(wrapZip(bin,name)))}catch(e){err=String(e)}
- $('dt').textContent=err?'Couldn’t save the face':`${name} is ready`;$('dm').textContent=err||(bin.length>5e5?`It’s ${fmt(Math.round(bin.length/1024))} KB, which is large. If it won’t install, ${id&&F(id).cat==='Wallpaper'?'turn off Motion':'include fewer notes'}.`:'Mi Fitness sends it to your band.');$('dm').className=err?'err':'';$('steps').hidden=!!err;if(!err&&id){S.mine=[id,...S.mine.filter(x=>x!==id)].slice(0,12);store()}location.hash='done'}
+ $('dt').textContent=err?'Couldn’t save the face':`${name} is ready`;$('dm').textContent=err||(bin.length>5e5?`It’s ${fmt(Math.round(bin.length/1024))} KB, which is large. If it won’t install, ${id&&F(id).cat==='Wallpaper'?'turn off Motion':id==='notepad'?'include fewer notes':'tell me which face it was'}.`:'Mi Fitness sends it to your band.');$('dm').className=err?'err':'';$('steps').hidden=!!err;if(!err&&id){S.mine=[id,...S.mine.filter(x=>x!==id)].slice(0,12);store()}location.hash='done'}
 $('get').onclick=async()=>{const b=$('get');b.disabled=true;b.textContent='Preparing…';await new Promise(r=>setTimeout(r,30));try{await deliver(await build(face.id,S.incl),face.name,face.id)}catch(e){toast('Something went wrong: '+e.message)}b.disabled=false;b.textContent='Install on band'};
 $('up').onclick=()=>{if(!P.uploader()){$('dm').className='err';$('dm').textContent='The uploader couldn’t be opened directly. Open Mi Fitness and look for “Local watchface uploader”.'}};
 $('mi').onclick=()=>{if(!P.openMiFitness()){$('dm').className='err';$('dm').textContent='Couldn’t open Mi Fitness. Open it from your home screen.'}};
@@ -252,27 +313,25 @@ $('c-file').onclick=()=>pick('*/*',async f=>{const u=new Uint8Array(await f.arra
 $('devpill').onclick=()=>$('c-band').click();shape();pickers();chips();
 $('c-web').onclick=()=>P?.web?.();
 // ---- notes
-function notes(){const l=$('notes'),k=$('q').value.trim().toLowerCase();l.textContent='';$('q').hidden=S.notes.length<4&&!k;const g=el('div','list');let n=0;
- S.notes.forEach((x,i)=>{if(k&&!(x.title+' '+x.body).toLowerCase().includes(k))return;n++;const c=el('div','cell'),b=el('button','g'),w=el('input','sw');b.style.textAlign='left';if(x.off)b.style.opacity=.5;w.type='checkbox';w.checked=!x.off;w.setAttribute('aria-label','Put on band: '+(x.title||'Untitled'));w.onchange=()=>{x.off=!w.checked;store();notes()};b.append(el('b','',x.title.trim()||'Untitled'),el('small','',x.body.trim().slice(0,90).replace(/\s+/g,' ')||'Empty'));b.onclick=()=>openNote(i);c.append(b,w);g.append(c)});
- l.append(n?g:el('div','empty',k?'No results':'No notes yet'));const u=used(),p=u.length?layout(u,+S.size,S.plain).pages:[];$('stats').textContent=S.notes.length?`${u.length} of ${S.notes.length} go on the band, ${fmt(p.length)} ${p.length===1?'page':'pages'}, ${fmt(Math.ceil(p.reduce((a,t)=>a+enc(t).length,0)/1024))} KB`:''}
+function notes(){const l=$('notes');if(!l)return;l.textContent='';const g=el('div','list');
+ S.notes.forEach((x,i)=>{const c=el('div','cell'),b=el('button','g'),w=el('input','sw');b.style.textAlign='left';if(x.off)b.style.opacity=.5;w.type='checkbox';w.checked=!x.off;w.setAttribute('aria-label','Put on band: '+(x.title||'Untitled'));w.onchange=()=>{x.off=!w.checked;store();notes();refresh()};b.append(el('b','',x.title.trim()||'Untitled'),el('small','',x.body.trim().slice(0,60).replace(/\s+/g,' ')||'Empty'));b.onclick=()=>openNote(i);c.append(b,w);g.append(c)});
+ l.append(S.notes.length?g:el('div','empty','No notes yet'));const u=used(),p=u.length?layout(u,nsize(),S.plain).pages:[];$('stats').textContent=S.notes.length?`${u.length} of ${S.notes.length} go on the band, ${fmt(p.length)} ${p.length===1?'page':'pages'}`:''}
 const count=()=>{const n=S.notes[cur];if(n)$('count').textContent=`${fmt(n.body.length)} characters`};
 function openNote(i){cur=i;const n=S.notes[i];$('title').value=n.title;$('body').value=n.body;$('body').scrollTop=0;count();$('toast').hidden=true;location.hash='edit'}
 const addNote=(title,body)=>{S.notes.unshift({title,body});store();openNote(0)};
-$('q').oninput=notes;$('act').onclick=()=>{$('q').value='';addNote('','');setTimeout(()=>$('title').focus(),450)};
 $('title').oninput=e=>{S.notes[cur].title=e.target.value;soon()};$('body').oninput=e=>{S.notes[cur].body=e.target.value;count();soon()};
 $('del').onclick=()=>{const i=cur,[n]=S.notes.splice(i,1);cur=-1;store();history.back();if(n.title||n.body)toast('Note deleted','Undo',()=>{S.notes.splice(i,0,n);store();notes()})};
 const text=async f=>{const b=await f.arrayBuffer();try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch{return new TextDecoder('windows-1250').decode(b)}};
-$('imp').onclick=()=>pick('text/*',async f=>addNote(f.name.replace(/\.\w+$/,''),await text(f)));
 let got;function pick(type,fn){got=fn;$('file').accept=type;$('file').value='';$('file').click()}$('file').onchange=e=>{const f=e.target.files[0];if(f)got(f)};
 function page(){const [,a,c]=L.list[0];pg=Math.max(1,Math.min(c,pg));const cv=$('cv');cv.width=dev.w;cv.height=dev.h;const x=cv.getContext('2d'),G=place('notes')||{k:1,x:0,y:0},A=accent(face.id),t=(s,z,X,Y,f,al)=>{x.font=`400 ${z*.97}px UI`;x.fillStyle=f;x.textBaseline='top';x.textAlign=al||'left';x.fillText(s,X,Y+z*.16,al?90:308)};x.fillStyle='#000';x.fillRect(0,0,dev.w,dev.h);x.setTransform(G.k,0,0,G.k,G.x,G.y);t(L.list[0][0],18,22,14,A);L.pages[pg-1].split('\n').forEach((s,i)=>t(s,L.size,14,46+i*L.lh,'#fff'));[[14,'Notes'],[119,pg+'/'+c],[224,'Close']].forEach(([X,s])=>{x.fillStyle='#1c1c1e';x.beginPath();x.roundRect(X,426,98,46,23);x.fill();t(s,20,X+49,437,'#fff','center')});$('pos').textContent=`${pg} of ${c}`;$('pb').disabled=pg<2;$('pn').disabled=pg>=c}
 $('prev').onclick=()=>{document.activeElement?.blur();L=layout([S.notes[cur]],nsize(),S.plain);pg=1;page();location.hash='look'};$('pb').onclick=()=>{pg--;page()};$('pn').onclick=()=>{pg++;page()};
 // ---- settings
-seg($('size'),[['20','Small'],['24','Medium'],['30','Large']],S.size,v=>{S.size=v;store()});seg($('theme'),[['auto','Automatic'],['light','Light'],['dark','Dark']],S.theme,v=>{S.theme=v;store();theme()});
-$('plain').checked=S.plain;$('plain').onchange=e=>{S.plain=e.target.checked;store()};$('flat').checked=S.flat;$('flat').onchange=e=>{S.flat=e.target.checked;store();theme();all('[data-g]').forEach(g=>g.relens())};
+seg($('theme'),[['auto','Automatic'],['light','Light'],['dark','Dark']],S.theme,v=>{S.theme=v;store();theme()});
+$('flat').checked=S.flat;$('flat').onchange=e=>{S.flat=e.target.checked;store();theme();all('[data-g]').forEach(g=>g.relens())};
 $('exp').onclick=async()=>{store();const e=P.save('band-studio-backup.json','application/json',await b64(new Blob([JSON.stringify({notes:S.notes,o:S.o,fav:S.fav})])));toast(e?'Couldn’t save the backup':'Backup saved to Downloads')};
 $('res').onclick=()=>pick('*/*',async f=>{try{const d=JSON.parse(await text(f));if(!Array.isArray(d.notes))throw 0;const have=new Set(S.notes.map(n=>n.title+'\n'+n.body)),add=d.notes.filter(n=>typeof n.title==='string'&&typeof n.body==='string'&&!have.has(n.title+'\n'+n.body)).map(n=>({title:n.title,body:n.body,off:!!n.off}));S.notes.push(...add);if(d.o&&typeof d.o==='object')S.o={...d.o,...S.o};store();shelves();myBand();toast(add.length===1?'1 note restored':`${add.length} notes restored`)}catch{toast('That isn’t a Band Studio backup')}});
 $('about').onclick=()=>{$('lic').textContent=$('lict').textContent;location.hash='lic'};
-let subp='read';for(const k of['band','read','look','backup','about'])$('c-'+k).onclick=()=>{subp=k;$('sh').textContent={band:'Your Band',read:'Notes on Band',look:'Appearance',backup:'Backup',about:'About'}[k];all('[data-s]').forEach(e=>e.hidden=e.dataset.s!==k);$('sub').querySelector('.scroll').scrollTop=0;location.hash='sub'};
+let subp='read';for(const k of['band','look','backup','about'])$('c-'+k).onclick=()=>{subp=k;$('sh').textContent={band:'Your Band',look:'Appearance',backup:'Backup',about:'About'}[k];all('[data-s]').forEach(e=>e.hidden=e.dataset.s!==k);$('sub').querySelector('.scroll').scrollTop=0;location.hash='sub'};
 // ---- navigation
 const pager=$('pager');
 function mark(t){if(t===tab)return;tab=t;all('#tabs button').forEach((b,i)=>b.setAttribute('aria-current',i===t?'page':'false'));heroRun()}
@@ -286,6 +345,6 @@ function route(){const h=location.hash.slice(1),was=base;if(h==='face')base='det
 all('#tabs button').forEach(b=>b.onclick=()=>{const t=+b.dataset.t;if(t===tab)$('t'+t).firstElementChild.scrollTo({top:0,behavior:'smooth'});else go(t)});all('[data-back]').forEach(b=>b.onclick=()=>history.back());all('.veil').forEach(v=>v.onclick=e=>{if(e.target===v)history.back()});
 addEventListener('pointerdown',e=>{if(e.target.closest?.('button,.sw,select'))P?.haptic?.()},{passive:true});
 addEventListener('hashchange',route);document.addEventListener('visibilitychange',()=>{if(document.hidden)store();heroRun()});
-window.takeShared=()=>{const t=P?.shared();if(t){go(2,true);addNote(t.trim().split('\n')[0].slice(0,40),t)}};
+window.takeShared=()=>{const t=P?.shared();if(t){face=F('notepad');location.hash='face';addNote(t.trim().split('\n')[0].slice(0,40),t)}};
 window.studio={FACES,BANDS,setDev,ready1,build,still,start,make};
 (async()=>{if(location.hash)history.replaceState(null,'',location.pathname);theme();await Promise.all(['300 20px UI','400 20px UI','600 20px UI','700 20px UI','800 20px UI'].map(f=>document.fonts.load(f,'38'.includes(f[0])?'0':'Aș0'))).catch(()=>{});try{const p=localStorage.getItem('band-photo');if(p)photo=await readPhoto(p)}catch{}tab=-1;mark(0);notes();shelves();myBand();takeShared();window.ready=1})();

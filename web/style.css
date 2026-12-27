@@ -24,7 +24,7 @@ h1{font-size:34px;line-height:41px;font-weight:700;letter-spacing:-.02em;margin:
 .nav{position:absolute;top:calc(var(--st) + 6px);left:16px;right:16px;display:flex;justify-content:space-between;z-index:3}
 .foot{position:absolute;left:20px;right:20px;bottom:calc(var(--sb) + 18px);z-index:3}
 /* tab bar: fixed, never moves or shrinks */
-#tabs{position:absolute;left:50%;margin-left:-160px;width:320px;bottom:calc(var(--sb) + 14px);height:64px;display:flex;padding:4px;z-index:1}
+#tabs{position:absolute;left:50%;margin-left:-108px;width:216px;bottom:calc(var(--sb) + 14px);height:64px;display:flex;padding:4px;z-index:1}
 #tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:13px;font-weight:600;position:relative;z-index:1;border-radius:28px}#tabs button svg{width:25px;height:25px}#tabs [aria-current=page]{color:var(--tint)}
 #blob{position:absolute;z-index:0;top:4px;bottom:4px;left:4px;width:104px;border-radius:28px;background:var(--fill);will-change:transform}
 .kb #tabs{display:none}

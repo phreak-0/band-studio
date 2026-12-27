@@ -490,7 +490,7 @@ end
 --@perimeter
 local function face()
   pic(clockv,0,0,"bg")
-  local d, b = label(clockv,0,310,22,ACC), label(clockv,0,148,22,0x8E8E93)
+  local d, b = label(clockv,0,CFG.near and 286 or 310,22,ACC), label(clockv,0,CFG.near and 164 or 148,22,0x8E8E93)
   watch("systemStatusBattery", function(v) mid(b, math.max(0,math.min(100,v)).."%", 22) end)
   local function hand(set) local o, off, last = pic(clockv,0,0,set.."0"), CFG.off[set], nil
     return function(i) if i~=last then last=i o:set { src=src(set..i), x=off[i+1][1], y=off[i+1][2] } end end end
@@ -1221,17 +1221,22 @@ end
 button(jump, 14, 380, 308, "Read from here", function() view("reader") end, IDX.fill)
 local id, p = (read(SAVE) or ""):match("(%d+) (%d+)")
 go(id==IDX.id and tonumber(p) or 1) view("clock")
+--@notepad
+local function face()
+  local clock, d = sprite(clockv,"c",5), label(clockv,28,92,20,ACC)
+  if not IDX then local l=label(clockv,0,240,22,DIM) mid(l,"No notes yet",22) end
+  for i=1,IDX and math.min(4,#NOTES) or 0 do
+    local n, y = NOTES[i], 132+(i-1)*72
+    local b = box(clockv,16,y,304,64,CARD,22)
+    label(b,20,20,22,WHITE,n[1])
+    tap(b, function() go(n[2]) view("reader") end)
+  end
+  if IDX and #NOTES>4 then local m=box(clockv,16,424,304,46,GREY,23) local t=label(m,0,12,20,WHITE) mid(t,"All "..#NOTES.." notes",20,152) tap(m, function() open_list() end) end
+  return function(h,m) clock(hm(h,m),26,38,"left") txt(d, date()) end
+end
 --@main
 local ok, update = pcall(face)
 if not ok then print(update) local t=label(clockv,0,200,44,WHITE) update=function(h,m) mid(t,hm(h,m),44) end end
---@unlock
-local taps, first = 0, 0
-tap(box(clockv, ZONE[1], ZONE[2], ZONE[3], ZONE[4]), function() -- three taps within two seconds
-  local n = os.time()
-  if n-first>2 then taps,first = 0,n end
-  taps = taps+1
-  if taps>=3 then taps=0 go(page) view("reader") end
-end)
 --@tick
 local function tick()
   local h,m,s = os.date("%H:%M:%S"):match("(%d+):(%d+):(%d+)")
