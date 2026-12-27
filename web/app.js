@@ -309,8 +309,13 @@ async function usePhoto(f){const u=URL.createObjectURL(f);try{const i=await read
 const bytes=async c=>new Uint8Array(await(await new Promise(r=>c.toBlob(r,'image/png'))).arrayBuffer()),b64=async b=>{const u=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
 const wrapZip=(bin,name)=>{const n=new Uint8Array();return zip([['preview/',n],['resources/',n],['resources/manifest.xml',enc(`<?xml version="1.0" encoding="utf-8"?>\n<watchface name="${name}"/>\n`)],['uidmap.map',n],['face.bin',bin]])};
 const faceNo=id=>{let h=7;for(const c of id)h=h*31+c.charCodeAt(0)>>>0;return 167910000+h%8900*10};
-async function build(id,notes,no){await ready1(id);const {lua,im}=make(id,notes),files=[['lua/main.lua',enc(lua)]];for(const k in im)files.push([`lua/${k}.png`,await bytes(im[k])]);const pv=still(id).getContext('2d').getImageData(0,0,dev.w,dev.h).data;
- let h=0;for(const [n,b]of files){for(let i=0;i<b.length;i+=3)h=(Math.imul(h,31)+b[i])>>>0;h=(h+n.length)>>>0}return pack(files,no||String(167300000+h%600000),F(id).name,rle(pv,dev.w,dev.h))}
+// The picture shown in the band's own face picker. Bands only draw it in the format and size their model uses; anything else stays black and can't be tapped.
+const PREVIEW={'336x480':[230,328],'192x490':[122,310],'466x466':[326,326],'480x480':[480,480],'390x450':[234,270],'432x514':[432,514]};
+function pickerPic(c){const size=PREVIEW[dev.w+'x'+dev.h];if(!size)return rle(c.getContext('2d').getImageData(0,0,dev.w,dev.h).data,dev.w,dev.h);const[w,h]=size,p=crush(canvas(w,h,x=>{x.fillStyle='#000';x.fillRect(0,0,w,h);x.imageSmoothingQuality='high';x.drawImage(c,0,0,w,h)})).getContext('2d').getImageData(0,0,w,h).data,n=w*h,v=new Uint32Array(p.buffer),o=[],put=i=>o.push(p[i*4+2],p[i*4+1],p[i*4],255);
+ for(let i=0;i<n;){let k=1;while(i+k<n&&k<127&&v[i+k]===v[i])k++;if(k>1){o.push(k);put(i);i+=k;continue}const a=i++;while(i<n&&i-a<127&&!(i+1<n&&v[i]===v[i+1]))i++;o.push(128|i-a);for(let j=a;j<i;j++)put(j)}
+ const b=new Uint8Array(20+o.length),d=new DataView(b.buffer);d.setUint32(0,0x400,true);d.setUint16(4,w,true);d.setUint16(6,h,true);d.setUint32(8,8+o.length,true);b.set([0xe0,0x21,0xa5,0x5a],12);d.setUint32(16,(n*4<<4|4)>>>0,true);b.set(o,20);return b}
+async function build(id,notes,no){await ready1(id);const {lua,im}=make(id,notes),files=[['lua/main.lua',enc(lua)]];for(const k in im)files.push([`lua/${k}.png`,await bytes(im[k])]);const pv=pickerPic(still(id));
+ let h=0;for(const [n,b]of files){for(let i=0;i<b.length;i+=3)h=(Math.imul(h,31)+b[i])>>>0;h=(h+n.length)>>>0}return pack(files,no||String(167300000+h%600000),F(id).name,pv)}
 let last;$('raw').onclick=async()=>{const e=P.save(last[1].replace(/[^\w]+/g,'-').toLowerCase()+'-'+dev.id+'.face','application/octet-stream',await b64(new Blob([last[0]])));$('dm').className=e?'err':'';$('dm').textContent=e||'Saved to Downloads. Open it with Gadgetbridge and tap Install.'};
 const mine=id=>{S.mine=[id,...S.mine.filter(x=>x!==id)].slice(0,12);store()};
 function done(title,text,o={}){$('dt').textContent=title;$('dm').textContent=text;$('dm').className=o.err?'err':'';$('steps').hidden=!o.steps;$('dstop').hidden=!o.stop;$('dagain').hidden=!o.again;$('dother').hidden=!o.other;$('dok').hidden=!!(o.err||o.steps);$('dagain').onclick=()=>{history.back();setTimeout(o.again,350)};$('dother').onclick=o.other;if(location.hash!=='#done')location.hash='done'}
@@ -328,7 +333,7 @@ $('up').onclick=()=>{DEVICE.hangUp();if(!P.uploader()){$('dm').className='err';$
 $('mi').onclick=()=>{if(!P.openMiFitness()){$('dm').className='err';$('dm').textContent='Couldn’t open Mi Fitness. Open it from your home screen.'}};
 $('c-mi').onclick=()=>{DEVICE.hangUp();if(!P?.openMiFitness())toast('Couldn’t open Mi Fitness')};
 $('c-file').onclick=()=>pick('*/*',async f=>{const u=new Uint8Array(await f.arrayBuffer()),d=new DataView(u.buffer);if(u.length<300||d.getUint32(0,true)!==0x1234a55a)return toast('That isn’t a .face file');const p=d.getUint32(32,true),w=p+8<u.length?d.getUint16(p+4,true):0,h=p+8<u.length?d.getUint16(p+6,true):0;
- if(w!==dev.w||h!==dev.h)return toast(`That face isn’t made for ${dev.name}`);const n=new TextDecoder().decode(u.subarray(0x68,0xa8)).replace(/\0.*$/s,'').replace(/[^\w .+-]/g,'').trim()||'Watch face';toast('Sending '+n);install(null,n,u)});
+ if((w!==dev.w||h!==dev.h)&&String([w,h])!==String(PREVIEW[dev.w+'x'+dev.h]))return toast(`That face isn’t made for ${dev.name}`);const n=new TextDecoder().decode(u.subarray(0x68,0xa8)).replace(/\0.*$/s,'').replace(/[^\w .+-]/g,'').trim()||'Watch face';toast('Sending '+n);install(null,n,u)});
 $('devpill').onclick=()=>$('c-band').click();shape();pickers();chips();
 $('c-web').onclick=()=>P?.web?.();
 // ---- notes

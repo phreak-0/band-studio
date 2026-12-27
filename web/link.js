@@ -90,7 +90,7 @@ class Band{
 
  // faces: what is on the band, switching, removing, and sending a new one
  async faces(){const l=get(await this.ask(4,0),6,1);return list(l,1).map(x=>({id:str(get(x,1)||u8([])),name:str(get(x,2)||u8([])),on:!!get(x,3),own:!!get(x,4)}))}
- async show(id){await this.ask(4,1,[[6,[[2,id]]]],4000).catch(e=>{if(e.code!=='silent')throw e});return(await this.faces()).some(f=>f.id===id&&f.on)}
+ async show(id){for(let i=0;i<4;i++){await this.ask(4,1,[[6,[[2,id]]]],4000).catch(e=>{if(e.code!=='silent')throw e});if((await this.faces()).some(f=>f.id===id&&f.on))return true;await new Promise(r=>setTimeout(r,this.T/10))}return false}
  async remove(id){await this.ask(4,2,[[6,[[2,id]]]],4000).catch(e=>{if(e.code!=='silent')throw e})}
  async flash(id,bin,tell=()=>{}){if(this.kind!=='spp')throw Object.assign(Error('Faces can’t be sent to this watch'),{code:'no'});
   const s=get(await this.ask(4,4,[[6,[[6,[[1,id],[2,bin.length]]]]]]),6,5)||0;if(s)throw Object.assign(Error(s===2?'That face is already on the band':'The band didn’t want the face (code '+s+'). It may be full: remove a face and try again.'),{code:s===2?'dup':'no'});
