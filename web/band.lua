@@ -72,9 +72,24 @@ end
 local function hm(h, m) return string.format("%02d:%02d", h, m) end
 local function read(p) local ok, s = pcall(function() local f=io.open(p,"r") if not f then return nil end local s=f:read("*a") f:close() return s end) return ok and s or nil end
 local function write(p, s) pcall(function() local f=io.open(p,"w") if f then f:write(s) f:close() end end) end
-local function watch(name, fn, gone) -- the band multiplies its own values by 256; its largest number means it has no value
+local function feedof(name, fn, gone) -- the band multiplies its own values by 256; its largest number means it has no value
   local ok, dm = pcall(require, "dataman")
-  if ok then pcall(dm.subscribe, name, root, function(_, v) v=v//256 if v>=8388607 or v<=-8388607 then if gone then pcall(gone) end else pcall(fn, v) end end) end
+  if ok then pcall(dm.subscribe, name, root, function(_, raw) local v=raw//256 if v>=8388607 or v<=-8388607 then if gone then pcall(gone) end else pcall(fn, v, raw) end end) end
+end
+local DEG = { weatherCurrentTemperature=1, weatherTodayTemperatureMax=1, weatherTodayTemperatureMin=1 }
+local function watch(name, fn, gone) -- temperatures follow the unit the band is set to, and change with it
+  if not DEG[name] then return feedof(name, fn, gone) end
+  local c, f, far = nil, nil, false
+  local function say()
+    if c==nil then if gone then gone() end return end
+    if not far then fn(c) return end
+    local w = (c*18+325)//10
+    if f~=nil and math.abs(f-w)<=3 then w=f end
+    fn(w)
+  end
+  feedof(name, function(v) c=v say() end, function() c=nil say() end)
+  feedof("weatherTemperatureUnit", function(_, raw) local on = raw~=0 if on~=far then far=on if c~=nil then say() end end end)
+  feedof(name.."Fahrenheit", function(v) f=v if far and c~=nil then say() end end)
 end
 local function sprite(p, set, n) -- proportional text made of PNG glyphs ("*" stands for the degree sign)
   local o, name, gw = {}, {}, CFG.gw[set]
@@ -93,7 +108,7 @@ end
 local function weather(fn) -- calls fn(values) on every change; codes follow Xiaomi's weather list
   local v = {}
   for k,n in pairs { t="CurrentTemperature", hi="TodayTemperatureMax", lo="TodayTemperatureMin", code="CurrentWeather", hum="CurrentHumidity", uv="CurrentUVIndex", air="CurrentAirQualityIndex" } do
-    watch("weather"..n, function(x) if (k=="t" or k=="hi" or k=="lo") and (x>70 or x<-90) then x=nil end v[k]=x fn(v) end, function() v[k]=nil fn(v) end)
+    watch("weather"..n, function(x) if (k=="t" or k=="hi" or k=="lo") and (x>140 or x<-90) then x=nil end v[k]=x fn(v) end, function() v[k]=nil fn(v) end)
   end
 end
 local function rightx(o, s, size, x) o:set { x=math.floor(x-strw(s)*size/1000+0.5), text=s } end
