@@ -1,0 +1,6 @@
+out/
+assets/index.html
+*.p12
+*.jks
+*.keystore
+key.pass

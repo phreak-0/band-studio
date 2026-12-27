@@ -1,0 +1,112 @@
+package app.bandnotes;
+
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothSocket;
+import android.util.Base64;
+import java.io.InputStream;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** The raw Bluetooth line to a paired band. What the bytes mean is up to the page. */
+@SuppressWarnings("MissingPermission")
+class Link {
+    private static final UUID SERIAL = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
+    private final MainActivity a;
+    private volatile BluetoothSocket socket;
+    private volatile int turn;
+    private ExecutorService out;
+    Link(MainActivity a) { this.a = a; }
+
+    private BluetoothAdapter adapter() {
+        BluetoothManager m = (BluetoothManager) a.getSystemService("bluetooth");
+        return m == null ? null : m.getAdapter();
+    }
+
+    boolean on() { BluetoothAdapter b = adapter(); return b != null && b.isEnabled(); }
+
+    /** Watches and bands this phone is already paired with. */
+    String bands() {
+        JSONArray l = new JSONArray();
+        try {
+            BluetoothAdapter b = adapter();
+            Set<BluetoothDevice> s = b == null ? null : b.getBondedDevices();
+            if (s != null) for (BluetoothDevice d : s) {
+                String n = d.getName();
+                if (n == null || !n.matches("(?i).*(xiaomi|redmi|mi|poco) ?.*(band|watch|color).*")) continue;
+                boolean c = false;
+                try { c = Boolean.TRUE.equals(BluetoothDevice.class.getMethod("isConnected").invoke(d)); } catch (Exception e) { }
+                l.put(new JSONObject().put("name", n).put("mac", d.getAddress()).put("connected", c));
+            }
+        } catch (Exception e) { }
+        return l.toString();
+    }
+
+    private volatile Ble ble;
+
+    /** mode: "spp" for classic Bluetooth, "ble" for low energy. */
+    synchronized void open(final String mac, String mode) {
+        close();
+        final int me = ++turn;
+        if (mode.equals("ble")) {
+            try { ble = new Ble(a); ble.open(adapter().getRemoteDevice(mac)); } catch (RuntimeException e) { ble = null; a.tell("link", "closed", String.valueOf(e.getMessage())); }
+            return;
+        }
+        out = Executors.newSingleThreadExecutor();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                String why = "";
+                BluetoothSocket s = null;
+                try {
+                    BluetoothAdapter b = adapter();
+                    try { b.cancelDiscovery(); } catch (SecurityException e) { }
+                    s = b.getRemoteDevice(mac).createRfcommSocketToServiceRecord(SERIAL);
+                    synchronized (Link.this) { if (me != turn) { s.close(); return; } socket = s; }
+                    s.connect();
+                    if (me != turn) { s.close(); return; }
+                    a.tell("link", "open", "spp:0");
+                    InputStream in = s.getInputStream();
+                    byte[] d = new byte[8192];
+                    int n;
+                    while ((n = in.read(d)) > 0) if (me == turn) a.tell("link", "data", Base64.encodeToString(d, 0, n, 2));
+                } catch (Exception e) {
+                    why = String.valueOf(e.getMessage());
+                }
+                try { if (s != null) s.close(); } catch (Exception e) { }
+                if (me == turn) a.tell("link", "closed", why);
+            }
+        }).start();
+    }
+
+    synchronized void send(String base64, String to) {
+        final byte[] d = Base64.decode(base64, 0);
+        if (ble != null) { ble.send(to, d); return; }
+        final BluetoothSocket s = socket;
+        if (s == null || out == null) return;
+        out.execute(new Runnable() {
+            @Override public void run() {
+                try { s.getOutputStream().write(d); s.getOutputStream().flush(); }
+                catch (Exception e) { try { s.close(); } catch (Exception x) { } }
+            }
+        });
+    }
+
+    synchronized void close() {
+        turn++;
+        if (ble != null) { ble.close(); ble = null; }
+        final BluetoothSocket s = socket;
+        final ExecutorService o = out;
+        socket = null;
+        out = null;
+        if (s == null) { if (o != null) o.shutdown(); return; }
+        o.execute(new Runnable() { // after anything still waiting to be sent
+            @Override public void run() { try { s.close(); } catch (Exception e) { } }
+        });
+        o.shutdown();
+    }
+}
