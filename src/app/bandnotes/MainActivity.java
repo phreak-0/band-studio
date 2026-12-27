@@ -100,7 +100,7 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
         boolean keyboard = bottom > 120 * d;
         v.setPadding(0, 0, 0, keyboard ? bottom : 0);
         if (w.getSystemWindowInsetTop() > 0) top = w.getSystemWindowInsetTop(); // stays the same while the status bar is hidden, so nothing jumps
-        hub.insets = Math.round(top / d) + "," + (keyboard ? 0 : Math.round(bottom / d)) + "," + (keyboard ? 1 : 0);
+        hub.insets = Math.round(top / d) + "," + (keyboard ? 0 : Math.round(bottom / d)) + "," + (keyboard ? 1 : 0) + "," + Math.round(w.getSystemWindowInsetLeft() / d) + "," + Math.round(w.getSystemWindowInsetRight() / d);
         web.evaluateJavascript("window.insets&&insets(" + hub.insets + ")", null);
         return w.consumeSystemWindowInsets();
     }

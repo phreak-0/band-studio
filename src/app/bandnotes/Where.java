@@ -126,13 +126,39 @@ class Where implements LocationListener {
         return got[0];
     }
 
+    void cities(final String q) {
+        new Thread(new Runnable() {
+            @Override public void run() {
+                JSONObject out = new JSONObject();
+                try {
+                    out.put("q", q);
+                    byte[] b = get("https://geocoding-api.open-meteo.com/v1/search?count=10&language=" + Locale.getDefault().getLanguage() + "&name=" + URLEncoder.encode(q, "UTF-8"));
+                    if (b != null) {
+                        JSONArray r = new JSONObject(new String(b, "UTF-8")).optJSONArray("results"), l = new JSONArray();
+                        for (int i = 0; r != null && i < r.length(); i++) {
+                            JSONObject o = r.getJSONObject(i);
+                            l.put(new JSONObject().put("name", o.getString("name")).put("area", o.optString("admin1")).put("land", o.optString("country"))
+                                .put("at", String.format(Locale.ROOT, "%.2f,%.2f", o.getDouble("latitude"), o.getDouble("longitude"))));
+                        }
+                        out.put("list", l);
+                    }
+                } catch (Exception e) { }
+                h.tell("weather", "cities", out.toString());
+            }
+        }).start();
+    }
+
     /** Weather for a typed city, or for where the phone is, to about a kilometer. old: "lat,lon,name" from last time. */
     void weather(final String city, final String old) {
         new Thread(new Runnable() {
             @Override public void run() {
                 try {
                     String at, name;
-                    if (city.length() > 0) {
+                    if (city.matches("-?\\d+\\.\\d+,-?\\d+\\.\\d+,.+")) { // picked from the list, so the place is known
+                        String[] p = city.split(",", 3);
+                        at = p[0] + "," + p[1];
+                        name = p[2];
+                    } else if (city.length() > 0) {
                         JSONArray r = new JSONObject(new String(get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=" + Locale.getDefault().getLanguage() + "&name=" + URLEncoder.encode(city, "UTF-8")), "UTF-8")).optJSONArray("results");
                         if (r == null || r.length() == 0) { h.tell("weather", "city", city); return; }
                         JSONObject o = r.getJSONObject(0);

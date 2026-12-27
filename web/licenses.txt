@@ -1,10 +1,14 @@
-Inter font: Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter). SIL Open Font License 1.1, https://openfontlicense.org
+# Inter font
+Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter). SIL Open Font License 1.1, https://openfontlicense.org
 
-The band font MiSans is part of the band and isn't included here.
+# MiSans
+MiSans is part of the band and isn't included here.
 
-fengari (runs Lua for the previews): Copyright (c) 2017-2024 Benoit Giannangeli, Daurnimator. MIT License.
+# fengari
+Runs Lua for the previews. Copyright (c) 2017-2024 Benoit Giannangeli, Daurnimator. MIT License.
 
-Band Face Viewer layer, from github.com/hassan-xsf/watchfaces:
+# Band Face Viewer layer
+From github.com/hassan-xsf/watchfaces.
 
 MIT License
 
@@ -29,19 +33,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-Planet maps
-Earth, Moon, Mars, Jupiter, Saturn, Neptune and Sun: Solar System Scope (solarsystemscope.com/textures), Creative Commons Attribution 4.0, based on NASA data. Changed: lit, recolored and rendered as globes.
+# Planet maps
+Earth, Moon, Mars, Jupiter, Neptune and Sun: Solar System Scope (solarsystemscope.com/textures), Creative Commons Attribution 4.0, based on NASA data. Changed: lit, recolored and rendered as globes.
+
 Moon and Mars height maps: Planet Pixel Emporium, James Hastings-Trew (planetpixelemporium.com). Changed: lit, recolored and rendered as globes.
 
-Snowy Peaks: rendered for this app from NASA SRTM elevation data (public domain) of Ama Dablam, Nepal.
+# Snowy Peaks
+Rendered for this app from NASA SRTM elevation data (public domain) of Ama Dablam, Nepal.
 
-Weather skies: photographs from Poly Haven (polyhaven.com) by Greg Zaal, Jarod Guest, Dimitrios Savva and others, CC0. Cropped and regraded. Raindrops, snow, mist and lightning made for this app.
+# Weather skies
+Photographs from Poly Haven (polyhaven.com) by Greg Zaal, Jarod Guest, Dimitrios Savva and others, CC0. Cropped and regraded. Raindrops, snow, mist and lightning made for this app.
 
-----
-
+# Weather and maps
 Weather data by Open-Meteo.com, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
 Map data © OpenStreetMap contributors, available under the Open Database License (https://www.openstreetmap.org/copyright).
 
-----
-
+# By Hassan Shakil
 The faces under "By Hassan Shakil" are his work, included unchanged under the MIT License: https://watchfaces.ihassn.com and https://github.com/hassan-xsf/watchfaces

@@ -78,6 +78,7 @@ class Band{
  live(on){this.send(8,on?45:46)}
  static live(b){const s=get(b,10,39);return s&&{steps:get(s,1),kcal:get(s,2),heart:get(s,4),standing:get(s,6)}}
  find(on){this.send(2,18,[[4,[[5,on?0:1]]]])}
+ foundPhone(){this.send(2,17,[[4,[[5,1]]]])}
  // settings are read, one field is changed, and the rest goes back exactly as it came
  static SET={heart:[8,10,11,10,8],spo2:[8,8,9,10,7],stress:[8,14,15,10,10],stand:[8,12,13,10,9],goal:[8,21,22,10,13],vital:[8,35,36,10,14],night:[17,8,9,19,9]};
  async setting(k){const[t,g,,a,f]=Band.SET[k];return get(await this.ask(t,g),a,f)||new Uint8Array(0)}
@@ -114,10 +115,12 @@ class Band{
  music(m){this.send(18,1,[[20,[[1,m.state?[[1,m.state],[2,m.vol],[4,cut(m.track,160)],[5,cut(m.artist,120)],[6,Math.round(m.pos)||0],[7,Math.round(m.dur)||0]]:[[1,0],[2,m.vol||0]]]]]])}
  clock(d,zone,h12){const jan=new Date(d.getFullYear(),0,1).getTimezoneOffset(),jul=new Date(d.getFullYear(),6,1).getTimezoneOffset(),std=Math.max(jan,jul),now=d.getTimezoneOffset();this.send(2,3,[[4,[[4,[[1,[[1,d.getFullYear()],[2,d.getMonth()+1],[3,d.getDate()]]],[2,[[1,d.getHours()],[2,d.getMinutes()],[3,d.getSeconds()],[4,d.getMilliseconds()]]],[3,[[1,zig(-std/15)],[2,zig((std-now)/15)],[3,zone]]],[4,h12?1:0]]]]]])}
  weather(w){const meta=[[1,iso(w.at)],[2,''],[3,w.place],[4,w.key],[5,1]],u=(v,n)=>[[1,n],[2,zig(v)]],air=u(w.aqi||0,'Unknown'),rg=(a,b)=>[[1,zig(a)],[2,zig(b)]],send=(s,x)=>this.send(10,s,[[12,x]]);
-  this.send(10,10,[[12,[[6,[[1,w.f?2:1]]]]]]);send(7,[[5,[[1,w.key],[2,w.place]]]]);
+  this.send(10,10,[[12,[[6,[[1,w.f?2:1]]]]]]);const city=[[1,w.key],[2,w.place]];send(7,[[5,city]]);send(6,[[4,[[1,city]]]]); // ours is the only city on the list, or the band keeps showing an older one
   send(0,[[1,[[1,meta],[2,w.code],[3,u(w.temp,'℃')],[4,u(w.hum,'%')],[5,u(w.wind,String(w.dir))],[6,u(w.uv,'')],[7,air],[8,u8([])],[9,{float:(w.hpa||1013)*100}]]]]);
-  send(1,[[2,[[1,meta],[2,w.days.map(x=>[1,[[1,air],[2,rg(x.code,x.code)],[3,rg(x.max,x.min)],[4,'℃'],[5,[[1,iso(x.rise)],[2,iso(x.set)]]]]])]]]]);
+  send(1,[[2,[[1,meta],[2,w.days.map((x,i)=>[1,[[1,air],[2,rg(i?x.code:w.code,i?x.code:w.code)],[3,rg(x.max,x.min)],[4,'℃'],[5,[[1,iso(x.rise)],[2,iso(x.set)]]]]])]]]]);
   send(2,[[2,[[1,meta],[2,w.hours.map(x=>[1,[[1,u(0,'Unknown')],[2,rg(0,x.code)],[3,rg(0,x.temp)],[4,'℃'],[6,u(x.wind,String(x.dir))]]])]]]])}
+ cities(){this.send(10,5)}
+ dropCities(l){this.send(10,8,[[12,[[4,l.map(c=>[1,c])]]]])}
  // a workout led by the phone: 0 start, 1 pause, 2 resume, 3 stop. Resolves with the band's answer, 0 means yes
  static MAIN={2:22,15:22,1:null,6:23};
  sportMsg(state,w,ids,main){const d=new Date(),now=d.getTimezoneOffset(),std=Math.max(new Date(d.getFullYear(),0,1).getTimezoneOffset(),new Date(d.getFullYear(),6,1).getTimezoneOffset());return[[10,[[20,[[1,w.start],[2,[[1,zig(-std/15)],[2,zig((std-now)/15)],[3,w.zone],[4,'']]],[3,w.sport],[4,state],[5,ids],[6,2],[9,main||null]]]]]]}

@@ -19,6 +19,7 @@ class Hub {
     final Where where;
     final Tune tune;
     final Rings rings;
+    final Finder finder;
     volatile String insets = "24,0,0";
     volatile MainActivity act;
     volatile boolean shown;
@@ -32,6 +33,7 @@ class Hub {
         where = new Where(this);
         tune = new Tune(this);
         rings = new Rings(this);
+        finder = new Finder(this);
         awake = ((PowerManager) app.getSystemService("power")).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bandstudio:band");
         awake.setReferenceCounted(false);
     }

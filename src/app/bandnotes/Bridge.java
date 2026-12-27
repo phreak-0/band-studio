@@ -284,6 +284,24 @@ class Bridge {
         h.main.post(new Runnable() { @Override public void run() { if (on) Keep.start(h.app); else Keep.stop(h.app); } });
     }
 
+    /** Rings this phone, or stops: "start", "off" when the band stopped it, "found" when the person did. */
+    @JavascriptInterface public void ringMe(final String what) {
+        h.main.post(new Runnable() { @Override public void run() { if ("start".equals(what)) h.finder.start(); else h.finder.stop("found".equals(what)); } });
+    }
+
+    @JavascriptInterface public String sounds() { return h.finder.list(); }
+
+    /** The sound Find phone plays: "" for the phone's alarm sound, "own" for the kept file, or one from sounds(). It plays once to try it. */
+    @JavascriptInterface public void sound(final String uri) {
+        h.main.post(new Runnable() { @Override public void run() { h.finder.choose(uri); if (!h.finder.taste()) h.tell("find", "bad", ""); } });
+    }
+
+    @JavascriptInterface public boolean keepSound(String base64) { return h.finder.keep(base64); }
+
+    @JavascriptInterface public void hush() { h.main.post(new Runnable() { @Override public void run() { h.finder.hush(); } }); }
+
+    @JavascriptInterface public boolean ringing() { return h.finder.on; }
+
     @JavascriptInterface public void status(final String title, final String text) { h.main.post(new Runnable() { @Override public void run() { Keep.say(title, text); } }); }
 
     @JavascriptInterface public void dismiss(String key) { Notes.clear(key); }
@@ -297,4 +315,7 @@ class Bridge {
     @JavascriptInterface public void gps(final boolean on) { h.main.post(new Runnable() { @Override public void run() { h.where.gps(on); } }); }
 
     @JavascriptInterface public void weather(String city, String old) { h.where.weather(city, old); }
+
+    /** Cities whose name starts with what was typed; the answer comes back as an event. */
+    @JavascriptInterface public void cities(String q) { h.where.cities(q); }
 }
