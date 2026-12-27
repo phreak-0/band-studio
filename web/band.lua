@@ -739,13 +739,13 @@ local function face()
   local t, st, sum = label(clockv,24,26,24,WHITE), label(clockv,0,30,20,ACC), label(clockv,0,112,44,WHITE)
   local msg = label(clockv,0,176,20,DIM)
   box(clockv,24,212,288,8,GREY,4) local bar = box(clockv,24,212,288,8,ACC,4)
-  local score, right, left, total, on, wait, next_q = 0, 0, 0, 1, false, 0, nil
+  local score, right, left, total, on, wait, kind = 0, 0, 0, 1, false, 0, 0 -- kind: 1 to 4 is + - x /, 0 is a mix
   local tiles = {}
   local function rnd(a,b) return math.random(a,b) end
   local function status() local s="Best "..best mid(st, s, 20, 312-strw(s)*20//2000) end
   local function ask()
     local lv = CFG.level+score//10
-    local k, a, b, r, op = rnd(1, lv>=2 and 4 or 2), 0, 0, 0, "+"
+    local k, a, b, r, op = kind>0 and kind or rnd(1, lv>=2 and 4 or 2), 0, 0, 0, "+"
     if k==1 then a,b=rnd(2,10+lv*12),rnd(2,10+lv*12) r=a+b
     elseif k==2 then a,b=rnd(6,12+lv*12),0 b=rnd(1,a) r=a-b op="-"
     elseif k==3 then a,b=rnd(2,6+lv*2),rnd(2,9) r=a*b op="x"
@@ -767,7 +767,8 @@ local function face()
   end
   local function press(i)
     if wait>0 then return end
-    if not on then on=true score=0 ask() return end
+    if not on then kind=i on=true score=0 ask() return end
+    if i==0 then return end
     if tiles[i].v==right then score=score+1 ask() else tiles[i].o:set { bg_color=0xD70015 } over("Not quite") end
   end
   for i=1,4 do
@@ -775,8 +776,9 @@ local function face()
     local l = label(o,0,32,30,WHITE)
     tiles[i] = { o=o, l=l, v=-1 } tap(o, function() press(i) end)
   end
+  tap(box(clockv,24,100,288,106), function() press(0) end)
   math.randomseed(os.time())
-  local function idle() mid(sum, "Math", 44) mid(msg, "Tap any tile to start", 20) bar:set { w=288 } for i,s in ipairs{"+","-","x","/"} do mid(tiles[i].l, s, 30, 70) tiles[i].v=-1 tiles[i].o:set { bg_color=CARD } end end
+  local function idle() mid(sum, "Mix", 44) mid(msg, "Pick one, or tap here to mix", 20) bar:set { w=288 } for i,s in ipairs{"+","-","x","/"} do mid(tiles[i].l, s, 30, 70) tiles[i].v=-1 tiles[i].o:set { bg_color=CARD } end end
   idle() status()
   lvgl.Timer { period=500, cb=function() pcall(function()
     if on and not opened then left=left-1 bar:set { w=math.max(8,288*left//total) } if left<=0 then over("Time's up") end
