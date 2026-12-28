@@ -51,7 +51,7 @@ class Sim {
     if (T === 22) { assert.equal(get(b, 24, 1, 3), this.want.size); return this.cmd([[1, 22], [2, 0], [24, [[2, [[2, 0], [5, 2048]]]]]]) }
     if (T === 17) { if (S === 1) this.alarms.push([Math.max(0, ...this.alarms.map(a => a[0])) + 1, get(b, 19, 2)]); if (S === 2) this.alarms = this.alarms.map(a => a[0] === get(b, 19, 3, 1) ? [a[0], get(b, 19, 3, 2)] : a); if (S === 4) this.alarms = this.alarms.filter(a => a[0] !== get(b, 19, 5, 1)); if (S < 5) return this.cmd([[1, 17], [2, S], [19, [[1, [[1, 0], [2, 10]].slice(1).concat(this.alarms.map(([i, d]) => [1, enc([[1, i], [2, d]])]))]]]]) }
     if (T !== 8) return;
-    if (S === 45) return this.cmd([[1, 8], [2, 47], [10, [[39, [[1, 6240], [2, 210], [4, 72], [6, 7]]]]]]);
+    if (S === 45) return this.cmd([[1, 8], [2, 47], [10, [[39, [[1, this.o.steps ?? 6240], [2, 210], [4, this.o.hr ?? 72], [6, 7]]]]]]);
     if (S === 10) return this.cmd([[1, 8], [2, 10], [10, [[8, this.set[10]]]]]);
     for (const [g, w, f] of [[8, 9, 7], [14, 15, 10]]) { if (S === g && this.set[g]) return this.cmd([[1, 8], [2, g], [10, [[f, this.set[g]]]]]); if (S === w) { this.set[g] = get(b, 10, f); return this.cmd([[1, 8], [2, w], [100, 0]]) } }
     if (S === 11) { this.set[10] = get(b, 10, 8); return this.cmd([[1, 8], [2, 11], [100, 0]]) }

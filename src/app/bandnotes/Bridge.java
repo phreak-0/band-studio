@@ -253,6 +253,14 @@ class Bridge {
     @JavascriptInterface public String secret() { return h.app.getSharedPreferences("band", 0).getString("key", ""); }
     @JavascriptInterface public void setSecret(String s) { h.app.getSharedPreferences("band", 0).edit().putString("key", s).apply(); }
 
+    /** Keys of the other watches, for switching between them. */
+    @JavascriptInterface public String keyOf(String mac) { return h.app.getSharedPreferences("keys", 0).getString(mac, ""); }
+    @JavascriptInterface public void keepKey(String mac, String s) {
+        android.content.SharedPreferences.Editor e = h.app.getSharedPreferences("keys", 0).edit();
+        if (s == null || s.isEmpty()) e.remove(mac); else e.putString(mac, s);
+        e.apply();
+    }
+
     /** Looks for the key in the folder where Mi Fitness saves its logs; asks for that folder the first time. */
     @JavascriptInterface public void logs(boolean again) { final MainActivity a = h.act; if (a != null) Logs.folder(a, again); }
     @JavascriptInterface public void logFile() {
