@@ -76,11 +76,14 @@ The app is JavaScript in `web/`, the Android part is Java in `src/`, and the fac
 
 ## Star history
 
-<a href="https://www.star-history.com/#phreak-0/band-studio&Date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=phreak-0/band-studio&type=Date&theme=dark">
-    <img alt="Star history of Band Studio" src="https://api.star-history.com/svg?repos=phreak-0/band-studio&type=Date" width="100%">
-  </picture>
+## Star History
+
+<a href="https://www.star-history.com/?type=date&repos=phreak-0%2Fband-studio">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=phreak-0/band-studio&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=phreak-0/band-studio&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=phreak-0/band-studio&type=date&legend=top-left" />
+ </picture>
 </a>
 
 ## Thanks to
