@@ -50,7 +50,7 @@ Weather data by Open-Meteo.com, licensed under CC BY 4.0 (https://creativecommon
 Map data © OpenStreetMap contributors, available under the Open Database License (https://www.openstreetmap.org/copyright).
 
 # By Hassan Shakil
-The faces under "By Hassan Shakil" are his work, included unchanged under the MIT License: https://watchfaces.ihassn.com and https://github.com/hassan-xsf/watchfaces
+The faces under "By Hassan Shakil" are his work, used under the MIT License. On Smart Band 8 Pro, 9 Pro and 10 Pro they are unchanged. On other screens Band Studio scales and centers them, and simple watches get a still version: https://watchfaces.ihassn.com and https://github.com/hassan-xsf/watchfaces
 
 # Pairing without Mi Fitness
 The steps follow miband11-probe (https://github.com/Berkayr/miband11-probe) and Freeband (https://github.com/cobanov/freeband).

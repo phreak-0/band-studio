@@ -17,9 +17,11 @@ local function font(s, thin) -- semibold on wallpapers and the glass and dial fa
   if not fonts[k] then
     local ok, f = false, nil
     if not thin then ok, f = pcall(lvgl.Font, "MiSans-Demibold", s, "normal") end
-    fonts[k] = ok and f or lvgl.Font("MiSans-Regular", s)
+    if not (ok and f) then ok, f = pcall(lvgl.Font, "MiSans-Regular", s) end
+    if not (ok and f) then ok, f = pcall(function() return lvgl.BUILTIN_FONT.MONTSERRAT_14 end) end -- a watch without MiSans still shows its text
+    fonts[k] = ok and f or false
   end
-  return fonts[k]
+  return fonts[k] or nil
 end
 local function box(parent, x, y, w, h, color, r)
   local o = lvgl.Object(parent, { x=x, y=y, w=w, h=h, bg_color=color or 0,

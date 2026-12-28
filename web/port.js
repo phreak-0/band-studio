@@ -1,0 +1,16 @@
+// ---- faces by Hassan Shakil (MIT) on every other screen: drawn for 336x480, scaled to fit and centered, the way his own port tool does it
+const PORT=(()=>{
+const W0=336,H0=480,R0=40,raw=new Map(),made=new Map(),own=()=>!dev.zepp&&!dev.calm&&dev.w===W0&&dev.h===H0;
+// the biggest size at which the face's rounded corners stay inside the screen's
+function fit(w,h,r){const ok=s=>{const cw=W0*s,ch=H0*s,cr=R0*s;if(cw>w||ch>h)return false;const dx=cw/2-cr-(w/2-r),dy=ch/2-cr-(h/2-r);return-(Math.hypot(Math.max(dx,0),Math.max(dy,0))+Math.min(Math.max(dx,dy),0)-r)>=cr-1e-9};let s=Math.min(w/W0,h/H0);while(!ok(s))s-=.002;return Math.floor(s*1000)/1000}
+const geo=(d=dev)=>{const s=fit(d.w,d.h,Math.min(d.r,d.w/2));return{s,x:Math.round((d.w-W0*s)/2),y:Math.round((d.h-H0*s)/2)}};
+function parts(b){const u=new DataView(b.buffer,b.byteOffset,b.length),n=u.getUint32(0xd8,true),t=u.getUint32(0xdc,true),o=[],T=new TextDecoder();for(let i=0;i<n;i++){const a=u.getUint32(t+16*i+8,true),l=u.getUint32(a,true),k=l>>>24;o.push([T.decode(b.subarray(a+20,a+20+k)),b.subarray(a+20+k,a+20+k+(l&0xffffff))])}return o}
+const photo=async(b,t)=>{const u=URL.createObjectURL(new Blob([b],{type:t}));try{return await readPhoto(u)}finally{URL.revokeObjectURL(u)}},trim=(m,n)=>{while(m.size>n)m.delete(m.keys().next().value)};
+async function open(id){let r=raw.get(id);if(r)return r;const n=F(id).ext,b=asset(`h/${n}.face`);if(!b.length)throw Error('This face is missing from the app. Install Band Studio again.');const im={};let lua='';for(const[k,d]of parts(b)){if(k.endsWith('.lua'))lua=new TextDecoder().decode(d);else im[k.replace(/^.*\//,'').replace(/\.png$/,'')]=await photo(d,'image/png')}r={lua,im,shot:await photo(asset(`h/${n}.webp`),'image/webp')};raw.set(id,r);trim(raw,2);return r}
+const key=id=>dev.id+' '+id;
+async function ready(id){if(own()||made.has(key(id)))return;const k=key(id),r=await open(id),g=geo(),im={};for(const n in r.im){const p=r.im[n],w=Math.max(1,Math.round(p.width*g.s)),h=Math.max(1,Math.round(p.height*g.s));im[n]=canvas(w,h,c=>{c.imageSmoothingQuality='high';c.drawImage(p,0,0,w,h)})}
+ const slow=dev.old||dev.calm?SLOW.replace(/^do local T=/,'do local lvgl=require("lvgl") local T='):'';
+ made.set(k,{im,g,lua:(dev.zepp||dev.calm?`PORTFIT(${g.s},${g.x},${g.y})\n`+slow:LUAFIT.replace('__S__',g.s).replace('__OX__',g.x).replace('__OY__',g.y).replace('__SW__',dev.w).replace('__SH__',dev.h)+'\n')+(dev.calm?r.lua.replace(/^(local function (?:put|sput|put_center)\(t, s\b[^)]*\))/gm,(_,a)=>a+(a.includes('sput')?' XPUT(t,s,C)':' XPUT(t,s)')).replace(/^( +)local objs = \{\}\n(?= +for i = 1, 12 do objs\[i\] = img\(p\.g)/m,'$1local objs = {} local XT = { style = p.g, objs = objs }\n').replace(/^( +local toks = tokens\(p\.g, (VAL\[v\] and VAL\[v\]\(\) or "--")\))$/m,'$1 XPUT(XT,$2)'):r.lua)+(dev.calm?'\nXPORT{ui=UI,F=F,GW=GW,WXI=WXI,L=L,GL=GL,V=V,FIELDS=FIELDS}':''),shot:canvas(dev.w,dev.h,c=>{c.fillStyle='#000';c.fillRect(0,0,dev.w,dev.h);place(c,r.shot,g)})});trim(made,3)}
+const place=(c,i,g=geo())=>{c.imageSmoothingQuality='high';c.drawImage(i,g.x,g.y,W0*g.s,H0*g.s)},get=id=>{const m=made.get(key(id));if(!m)throw Error('This face isn’t ready yet. Try again.');return m};
+const LUAFIT=$('fit').textContent.trim();
+return{fit,geo,own,ready,get,place,parts}})();

@@ -5,7 +5,7 @@ Band Studio as a whole is under the [GNU AGPL 3.0](LICENSE). These parts keep th
 | What | Where | Terms |
 |---|---|---|
 | Xiaomi and Amazfit protocols and record layouts, after [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) and [miband-hack](https://github.com/ptrinh/miband-hack) by Phil Trinh | `web/link.js`, `web/zepp.js`, `src/` | AGPL 3.0 |
-| Faces by [Hassan Shakil](https://github.com/hassan-xsf/watchfaces), unchanged, and his face viewer layer | `assets/h`, `web/shim.lua` | MIT |
+| Faces by [Hassan Shakil](https://github.com/hassan-xsf/watchfaces), scaled for other screens by `web/port.js` and `web/calm.js`, and his face viewer layer | `assets/h`, `web/shim.lua` | MIT |
 | Pairing steps after [miband11-probe](https://github.com/Berkayr/miband11-probe) (Berkayr) and [Freeband](https://github.com/cobanov/freeband) (Mert Cobanov) | `web/pair.js` | MIT |
 | [fengari](https://github.com/fengari-lua/fengari) | `assets/fengari.js` | MIT |
 | [Inter](https://github.com/rsms/inter) | `fonts/` | SIL Open Font License 1.1 |

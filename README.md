@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../releases/latest"><img src="images/download.png" alt="Download for Android" width="230"></a><br>
-  <sub>Version 11.4 · Android 10 or later</sub>
+  <sub>Version 11.5 · Android 10 or later</sub>
 </p>
 
 <table>
@@ -40,12 +40,16 @@ Music control is for Xiaomi watches only. Older and cheaper models get still fac
 
 <img src="images/watches.png" alt="Faces on a Smart Band 10, Smart Band 9 Pro, Redmi Watch 5, Amazfit GTR 4 and Amazfit Bip 6" width="100%">
 
-Band Studio is made for the **Smart Band 9 Pro**. Every other model has only been checked in a simulator, so please [report](../../issues) how yours works.
+**Tested on a real watch:** Smart Band 9 Pro and Redmi Watch 5 Active
+
+**Known problem:** on the Redmi Watch 5, faces from version 11.4 and older install but stay black ([#1](../../issues/1)). Version 11.5 builds them in another way, but nobody has tried it on a real one yet
+
+Every other model has only been checked in a simulator, so please [report](../../issues) how yours works.
 
 <details>
-<summary><b>Full list</b></summary>
+<summary><b>Not tested yet</b></summary>
 
-**Xiaomi and Redmi:** Smart Band 7, 8, 8 Pro, 9, 9 Pro, 10, 10 Pro and 11 · Redmi Watch 4, 5, 5 Active, 5 Lite and 6 · Watch S3, S4 and S5
+**Xiaomi and Redmi:** Smart Band 7, 7 Pro, 8, 8 Pro, 9, 10, 10 Pro and 11 · Redmi Smart Band Pro · Redmi Watch 4, 5 Lite and 6 · Watch S3, S4 and S5
 
 **Amazfit:** Active, Active Edge, Active 2, Active 2 Square, Active Max and Active 3 Premium · Balance and Balance 2 · Band 7 · Bip 5, Bip 5 Unity, Bip 6 and Bip Max · Cheetah, Cheetah Square and Cheetah Pro · Falcon · GTR 3, GTR 3 Pro, GTR 4 and GTR Mini · GTS 3, GTS 4 and GTS 4 Mini · T-Rex 2, T-Rex 3, T-Rex 3 Pro and T-Rex Ultra
 
@@ -81,7 +85,7 @@ The app is JavaScript in `web/`, the Android part is Java in `src/`, and the fac
 ## Thanks to
 
 - [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) and [miband-hack](https://github.com/ptrinh/miband-hack) for the watch protocols (AGPL 3.0)
-- [Hassan Shakil](https://github.com/hassan-xsf/watchfaces) for 59 wonderful faces, included unchanged (MIT)
+- [Hassan Shakil](https://github.com/hassan-xsf/watchfaces) for 59 wonderful faces (MIT), scaled by Band Studio for screens other than the 9 Pro's
 - [miband11-probe](https://github.com/Berkayr/miband11-probe) and [Freeband](https://github.com/cobanov/freeband) for the pairing steps (MIT)
 - [Solar System Scope](https://www.solarsystemscope.com/textures) for planet maps (CC BY 4.0), based on NASA data
 - [Planet Pixel Emporium](https://planetpixelemporium.com) for Moon and Mars height maps
