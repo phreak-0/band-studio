@@ -94,6 +94,10 @@ async function send(id,file,tell){if(!D.mac||!key()){startSetup();return'setup'}
   if(shown&&id&&!pre)for(const f of have)if(f.own&&OURS(f)===id&&f.id!==no)await b.remove(f.id);return shown}
  catch(e){if(e.code==='closed')throw fail('The band disconnected before the face was finished. Keep it close to your phone and try again.',true);throw e}
  finally{flashing=false;P.awake(false);if(band===b){b.live(!gone());await readFaces(b)}if(gone()&&!PHONE.on())hangUp()}}
+// a system update for the watch in use. Nothing starts unless it's the right watch, connected, and charged
+async function system(f,mac,tell){const wrong=()=>{if(D.mac!==mac)throw fail('Another watch is selected now.')};wrong();if(flashing||PHONE.running())throw fail('Wait until the face is installed or your workout is over.');if(conn!=='on'){tell(0);if(!await connect())throw fail(why||SAY.busy)}wrong();const b=band;for(let i=0;i<60&&syncing;i++)await new Promise(r=>setTimeout(r,500));if(!b||band!==b)throw fail('The band disconnected. Try again.');
+ try{flashing=true;P.awake(true);b.live(false);const l=(await b.battery()).level;if(!(l>=30))throw fail(`The band has ${l??0}% battery. Charge it to at least 30% first.`);return await b.system(f,tell)}catch(e){if(e.code==='closed')throw fail('The band disconnected before it had the whole update, so nothing was changed on it. Keep it close and try again.');throw e}
+ finally{flashing=false;P.awake(false);if(band===b)try{b.live(!gone())}catch{}paintDevice()}}
 // what the band already has, and how it looked when it was sent
 const copies=id=>(D.faces||[]).filter(f=>id&&f.own&&OURS(f)===id),look=id=>JSON.stringify([S.o[id]||{},S.o[id]&&String(id).startsWith('my-')?F(id)?.name:'']);
 async function take(id){if(!D.mac||!key()){startSetup();return'setup'}if(conn!=='on'&&!await connect())throw Error(why||SAY.busy);const b=band;for(let i=0;i<60&&syncing;i++)await new Promise(r=>setTimeout(r,500));
@@ -289,4 +293,4 @@ function startDevice(){if(D.mac&&!key()&&others().length)change(others()[0]);day
 // without the phone parts, the line is only held while the app is open, so Mi Fitness can use the band the rest of the time
 const wake=()=>{P?.health?.();if((D.auto||PHONE.on())&&!D.held&&D.setup&&D.mac&&key()&&conn==='off'&&!checking)connect(true)};
 document.addEventListener('visibilitychange',turned);
-return{start:startDevice,hangUp,busy:()=>flashing||PHONE.running(),about:()=>({name:D.name?nice(D.name):'',fw:D.info?.firmware||'',zepp:Z()}),rest(){why='';D.held=true;saveD();hangUp()},paint(){paintDevice();artId='';screen()},send,button,take,now:nowFace,title,plain,real,seen(v){looking=v;screen();if(v&&conn==='on'&&!flashing&&!syncing)readFaces()}}})();
+return{start:startDevice,hangUp,busy:()=>flashing||PHONE.running(),system,about:()=>({name:D.name?nice(D.name):'',fw:D.info?.firmware||'',zepp:Z(),mac:D.mac||'',key:key().split(',')[0],on:conn==='on',fit:!!band&&band.kind==='spp'&&band.v2}),rest(){why='';D.held=true;saveD();hangUp()},paint(){paintDevice();artId='';screen()},send,button,take,now:nowFace,title,plain,real,seen(v){looking=v;screen();if(v&&conn==='on'&&!flashing&&!syncing)readFaces()}}})();

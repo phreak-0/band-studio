@@ -133,6 +133,9 @@ class Bridge {
     @JavascriptInterface public void lookForUpdate() { h.update.look(); }
     @JavascriptInterface public void getUpdate(String url, String sha) { h.update.fetch(url, sha == null ? "" : sha); }
     @JavascriptInterface public void stopUpdate() { h.update.cancel(); }
+    @JavascriptInterface public void getSystem(String url, String md5) { h.update.system(url, md5); }
+    @JavascriptInterface public String partOfSystem(double from, int most) { return h.update.part((long) from, most); }
+    @JavascriptInterface public void dropSystem() { h.update.drop(); }
     @JavascriptInterface public boolean mayInstall() { return h.app.getPackageManager().canRequestPackageInstalls(); }
     @JavascriptInterface public void askInstall() {
         try { go(new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.parse("package:" + h.app.getPackageName()))); } catch (RuntimeException e) { }

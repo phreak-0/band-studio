@@ -195,4 +195,84 @@ class Update {
         if (android.os.Build.VERSION.SDK_INT >= 33) h.app.registerReceiver(ear, f, Context.RECEIVER_NOT_EXPORTED);
         else h.app.registerReceiver(ear, f, null, null); // only this app's own pending intent carries the name of this package
     }
+
+    // ---- a system update for the watch: Xiaomi's own file, kept only until it is sent
+
+    private File system() { return new File(h.app.getCacheDir(), "watch.bin"); }
+
+    /** Downloads over HTTPS only. The checksum came from Xiaomi's server for exactly this watch, so nothing else passes. */
+    void system(final String url, final String md5) {
+        if (busy) return;
+        busy = true;
+        stop = false;
+        new Thread(new Runnable() { @Override public void run() {
+            HttpURLConnection c = null;
+            try {
+                URL u = new URL(url);
+                for (int i = 0; c == null; i++) {
+                    if (i > 5 || !u.getProtocol().equals("https") || u.getUserInfo() != null) throw new Exception("address");
+                    HttpURLConnection q = (HttpURLConnection) u.openConnection();
+                    q.setInstanceFollowRedirects(false);
+                    q.setConnectTimeout(15000);
+                    q.setReadTimeout(30000);
+                    int s = q.getResponseCode();
+                    if (s == 200) { c = q; break; }
+                    String to = q.getHeaderField("Location");
+                    q.disconnect();
+                    if (s < 300 || s > 399 || to == null) throw new Exception("net");
+                    u = new URL(u, to);
+                }
+                long all = c.getContentLengthLong(), got = 0;
+                if (all > MOST) throw new Exception("size");
+                MessageDigest d = MessageDigest.getInstance("MD5");
+                InputStream in = c.getInputStream();
+                OutputStream o = new FileOutputStream(system());
+                byte[] b = new byte[65536];
+                int n, last = -1;
+                try {
+                    while ((n = in.read(b)) > 0) {
+                        if (stop) throw new Exception("stopped");
+                        if ((got += n) > MOST) throw new Exception("size");
+                        d.update(b, 0, n);
+                        o.write(b, 0, n);
+                        int p = all > 0 ? (int) (got * 100 / all) : 0;
+                        if (p != last) h.tell("update", "wpart", (last = p) + "");
+                    }
+                } finally { o.close(); }
+                byte[] sum = d.digest();
+                StringBuilder x = new StringBuilder();
+                for (byte q : sum) x.append(String.format("%02x", q));
+                if (all > 0 && got != all || !x.toString().equalsIgnoreCase(md5)) throw new Exception("sum");
+                // the transfer ends with a checksum over its header and the file
+                java.util.zip.CRC32 k = new java.util.zip.CRC32();
+                k.update(0);
+                k.update(32);
+                k.update(sum, 0, 16);
+                for (int i = 0; i < 4; i++) k.update((int) (got >> 8 * i) & 255);
+                in = new FileInputStream(system());
+                try { while ((n = in.read(b)) > 0) k.update(b, 0, n); } finally { in.close(); }
+                h.tell("update", "wready", "{\"size\":" + got + ",\"crc\":" + k.getValue() + "}");
+            } catch (Exception e) {
+                system().delete();
+                h.tell("update", "wfailed", why(e));
+            } finally {
+                if (c != null) c.disconnect();
+                busy = false;
+            }
+        } }).start();
+    }
+
+    String part(long from, int most) {
+        try {
+            java.io.RandomAccessFile f = new java.io.RandomAccessFile(system(), "r");
+            try {
+                byte[] b = new byte[(int) Math.max(0, Math.min(Math.min(most, 1 << 20), f.length() - from))];
+                f.seek(from);
+                f.readFully(b);
+                return android.util.Base64.encodeToString(b, android.util.Base64.NO_WRAP);
+            } finally { f.close(); }
+        } catch (Exception e) { return ""; }
+    }
+
+    void drop() { system().delete(); }
 }
