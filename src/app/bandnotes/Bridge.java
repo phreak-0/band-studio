@@ -133,6 +133,14 @@ class Bridge {
     @JavascriptInterface public void lookForUpdate() { h.update.look(); }
     @JavascriptInterface public void getUpdate(String url, String sha) { h.update.fetch(url, sha == null ? "" : sha); }
     @JavascriptInterface public void stopUpdate() { h.update.cancel(); }
+    @JavascriptInterface public String account() { return Safe.get(h.app); }
+    @JavascriptInterface public void keepAccount(String s) { Safe.put(h.app, s); }
+    /** True if the app is closed, so a notification does the telling. */
+    @JavascriptInterface public boolean sayUpdate(String title, String text, boolean before) {
+        if (h.shown) return false;
+        if (!before) Wait.say(h.app, 10, "updates", title, text);
+        return true;
+    }
     @JavascriptInterface public void getSystem(String url, String md5) { h.update.system(url, md5); }
     @JavascriptInterface public String partOfSystem(double from, int most) { return h.update.part((long) from, most); }
     @JavascriptInterface public void dropSystem() { h.update.drop(); }

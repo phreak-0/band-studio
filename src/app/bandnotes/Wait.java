@@ -27,12 +27,14 @@ public class Wait extends Service {
     static void stop(Context c) { app = c.getApplicationContext(); main.removeCallbacks(end); main.postDelayed(end, 15000); }
 
     /** Where Android doesn't let the app come forward by itself, a tap does it. */
-    static void back(Context c) { try { ((NotificationManager) c.getSystemService("notification")).notify(9, note(c, "back", "Signed in with Xiaomi", "Tap to go back to Band Studio")); } catch (RuntimeException e) { } }
+    static void back(Context c) { say(c, 9, "back", "Signed in with Xiaomi", "Tap to go back to Band Studio"); }
 
-    static void seen(Context c) { ((NotificationManager) c.getSystemService("notification")).cancel(9); }
+    static void say(Context c, int id, String channel, String title, String text) { try { ((NotificationManager) c.getSystemService("notification")).notify(id, note(c, channel, title, text)); } catch (RuntimeException e) { } }
+
+    static void seen(Context c) { ((NotificationManager) c.getSystemService("notification")).cancel(9); ((NotificationManager) c.getSystemService("notification")).cancel(10); }
 
     private static Notification note(Context c, String channel, String title, String text) {
-        NotificationChannel n = new NotificationChannel(channel, channel.equals("back") ? "Sign-in finished" : "Signing in", channel.equals("back") ? NotificationManager.IMPORTANCE_HIGH : NotificationManager.IMPORTANCE_LOW);
+        NotificationChannel n = new NotificationChannel(channel, channel.equals("back") ? "Sign-in finished" : channel.equals("updates") ? "Updates" : "Signing in", channel.equals("back") ? NotificationManager.IMPORTANCE_HIGH : channel.equals("updates") ? NotificationManager.IMPORTANCE_DEFAULT : NotificationManager.IMPORTANCE_LOW);
         n.setShowBadge(false);
         ((NotificationManager) c.getSystemService("notification")).createNotificationChannel(n);
         return new Notification.Builder(c, channel).setSmallIcon(0x7f010003).setContentTitle(title).setContentText(text).setAutoCancel(true).setShowWhen(false)
