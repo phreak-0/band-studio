@@ -51,6 +51,7 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
         super.onStart();
         hub.shown = true;
         hub.tell("app", "show", "");
+        Wait.seen(this);
         Keep.start(this); // while the app is open Android also allows location for workouts
     }
 

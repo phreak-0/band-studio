@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../releases/latest"><img src="images/download.png" alt="Download for Android" width="230"></a><br>
-  <sub>Version 11.8 · Android 10 or later</sub>
+  <sub>Version 11.9 · Android 10 or later</sub>
 </p>
 
 <table>

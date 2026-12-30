@@ -245,7 +245,7 @@ class Bridge {
     @JavascriptInterface public void unpair(String mac) { h.link.unpair(mac); }
     @JavascriptInterface public void netStop() { h.net.stop(); }
     @JavascriptInterface public void signIn(final String url) { h.main.post(new Runnable() { @Override public void run() { MainActivity a = h.act; if (a != null) a.sign.show(url, a.top, a.low); else h.tell("signin", "closed", ""); } }); }
-    @JavascriptInterface public void signOut() { h.main.post(new Runnable() { @Override public void run() { MainActivity a = h.act; if (a != null) a.sign.close(); } }); }
+    @JavascriptInterface public void signOut() { h.main.post(new Runnable() { @Override public void run() { MainActivity a = h.act; if (a != null) a.sign.done(); } }); }
     @JavascriptInterface public void look(final String mac) { h.main.post(new Runnable() { @Override public void run() { if (mac.matches("(?:[0-9A-F]{2}:){5}[0-9A-F]{2}")) h.look.start(mac); else h.look.stop(); } }); }
 
     /** Whether the watch's own app is on this phone. */
