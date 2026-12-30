@@ -22,6 +22,7 @@ class Hub {
     final Finder finder;
     final Net net;
     final Look look;
+    final Update update;
     volatile String insets = "24,0,0";
     volatile MainActivity act;
     volatile boolean shown;
@@ -40,6 +41,7 @@ class Hub {
         finder = new Finder(this);
         net = new Net(this);
         look = new Look(this);
+        update = new Update(this);
         awake = ((PowerManager) app.getSystemService("power")).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bandstudio:band");
         awake.setReferenceCounted(false);
         line = ((PowerManager) app.getSystemService("power")).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bandstudio:line");

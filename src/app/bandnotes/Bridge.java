@@ -128,6 +128,27 @@ class Bridge {
     }
 
     /** Opens Mi Fitness (the mod keeps the same package name). */
+    /** Updates of the app itself, from its GitHub releases. */
+    @JavascriptInterface public String version() { return h.update.version(); }
+    @JavascriptInterface public void lookForUpdate() { h.update.look(); }
+    @JavascriptInterface public void getUpdate(String url, String sha) { h.update.fetch(url, sha == null ? "" : sha); }
+    @JavascriptInterface public void stopUpdate() { h.update.cancel(); }
+    @JavascriptInterface public boolean mayInstall() { return h.app.getPackageManager().canRequestPackageInstalls(); }
+    @JavascriptInterface public void askInstall() {
+        try { go(new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.parse("package:" + h.app.getPackageName()))); } catch (RuntimeException e) { }
+    }
+
+    /** Opens the maker's own app, or its store page. Returns "app", "store" or "". */
+    @JavascriptInterface public String maker(boolean zepp) {
+        String n = zepp ? "com.huami.watch.hmwatchmanager" : "com.xiaomi.wearable";
+        try {
+            Intent i = h.app.getPackageManager().getLaunchIntentForPackage(n);
+            if (i != null) { go(i); return "app"; }
+            go(new Intent("android.intent.action.VIEW", Uri.parse("https://play.google.com/store/apps/details?id=" + n)));
+            return "store";
+        } catch (RuntimeException e) { return ""; }
+    }
+
     @JavascriptInterface public boolean openMiFitness() {
         try {
             Intent i = h.app.getPackageManager().getLaunchIntentForPackage("com.xiaomi.wearable");

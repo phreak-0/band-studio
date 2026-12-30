@@ -11,10 +11,10 @@ A={'label':0x01010001,'icon':0x01010002,'name':0x01010003,'drawable':0x01010199,
 NS='http://schemas.android.com/apk/res/android'
 class Ref(int):pass
 class Hex(int):pass
-T=('manifest',{'package':'app.bandnotes','versionCode':56,'versionName':'11.6'},[
+T=('manifest',{'package':'app.bandnotes','versionCode':57,'versionName':'11.7'},[
  ('uses-sdk',{'minSdkVersion':29,'targetSdkVersion':34},[]),
 ]+[('uses-permission',dict({'name':'android.permission.'+n},**({'maxSdkVersion':30} if n.startswith('BLUETOOTH') and n not in('BLUETOOTH_CONNECT','BLUETOOTH_SCAN') else {'usesPermissionFlags':Hex(0x10000)} if n=='BLUETOOTH_SCAN' else {})),[]) for n in
-  ['CAMERA','BLUETOOTH','BLUETOOTH_ADMIN','BLUETOOTH_CONNECT','BLUETOOTH_SCAN','INTERNET','WAKE_LOCK','VIBRATE','RECEIVE_BOOT_COMPLETED','REQUEST_IGNORE_BATTERY_OPTIMIZATIONS','FOREGROUND_SERVICE','FOREGROUND_SERVICE_CONNECTED_DEVICE','FOREGROUND_SERVICE_LOCATION','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','READ_PHONE_STATE','ANSWER_PHONE_CALLS','READ_CALL_LOG','READ_CONTACTS','POST_NOTIFICATIONS']+['health.READ_'+h for h in ('STEPS','SLEEP','HEART_RATE','OXYGEN_SATURATION','DISTANCE','ACTIVE_CALORIES_BURNED')]]+[
+  ['CAMERA','BLUETOOTH','BLUETOOTH_ADMIN','BLUETOOTH_CONNECT','BLUETOOTH_SCAN','INTERNET','WAKE_LOCK','VIBRATE','REQUEST_INSTALL_PACKAGES','RECEIVE_BOOT_COMPLETED','REQUEST_IGNORE_BATTERY_OPTIMIZATIONS','FOREGROUND_SERVICE','FOREGROUND_SERVICE_CONNECTED_DEVICE','FOREGROUND_SERVICE_LOCATION','ACCESS_FINE_LOCATION','ACCESS_COARSE_LOCATION','READ_PHONE_STATE','ANSWER_PHONE_CALLS','READ_CALL_LOG','READ_CONTACTS','POST_NOTIFICATIONS']+['health.READ_'+h for h in ('STEPS','SLEEP','HEART_RATE','OXYGEN_SATURATION','DISTANCE','ACTIVE_CALORIES_BURNED')]]+[
  ('uses-feature',{'name':'android.hardware.camera','required':False},[]),
  ('queries',{},[('package',{'name':'com.xiaomi.wearable'},[]),('intent',{},[('action',{'name':'android.intent.action.MAIN'},[]),('category',{'name':'android.intent.category.LAUNCHER'},[])])]),
  ('application',{'label':'Band Studio','icon':Ref(0x7f010000),'allowBackup':False},[

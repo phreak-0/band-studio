@@ -232,3 +232,6 @@ input[type=time],input[type=date]{color-scheme:light}.dark input[type=time],.dar
 
 /* pictures of faces drawn for 336x480: whole and centered on other screen shapes, the way they sit on the watch */
 img[src^="h/"]{object-fit:contain!important;background:#000;box-sizing:border-box}.card img[src^="h/"]{padding:calc(102px*min(var(--wf,1),1.16)*var(--hp,0))}.fpv img[src^="h/"]{padding:calc(42px*var(--hp,0))}.case img[src^="h/"]{padding:calc(150px*var(--hp,0))}
+
+/* updates */
+#pbd .upn{max-height:min(320px,40vh);overflow-y:auto;text-align:left}.upb{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin:0 0 14px}.upb i{display:block;height:100%;width:0;border-radius:3px;background:var(--tint);transition:width .2s}#pbd .upl:empty{display:none}
