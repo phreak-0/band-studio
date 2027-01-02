@@ -1,10 +1,8 @@
 package app.bandnotes;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
-import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
@@ -36,8 +34,7 @@ class Draw {
 
     static boolean wide(String k) { return !k.equals("steps") && !k.equals("heart") && !k.equals("batt"); }
 
-    /** back: the blurred wallpaper for the whole screen, and where the widget sits on it as parts of the screen. */
-    Bitmap make(String kind, int pw, int ph, int look, JSONObject data, Bitmap back, RectF at) {
+    Bitmap make(String kind, int pw, int ph, int look, JSONObject data) {
         d = data;
         float dw = wide(kind) ? 338 : 160, dh = kind.equals("day") ? 338 : 160, k = Math.min(pw / dw, ph / dh);
         w = pw / k;
@@ -56,43 +53,27 @@ class Draw {
         blue = l ? 0xFF1C9AD6 : g ? 0xFF8FD8FF : 0xFF40B4F0;
         orange = l ? 0xFFF08C00 : g ? 0xFFFFC14D : 0xFFFF9F0A;
         teal = l ? 0xFF1BA7B8 : g ? 0xFF8DEBF8 : 0xFF40C8E0;
-        card(l, g, back, at);
+        card(l, g);
         if (kind.equals("steps")) steps(); else if (kind.equals("heart")) heart(); else if (kind.equals("batt")) batt(); else if (kind.equals("today")) today(); else if (kind.equals("sleep")) sleep(); else if (kind.equals("week")) week(); else day();
         return b;
     }
 
-    private void card(boolean light, boolean glass, Bitmap back, RectF at) {
+    private void card(boolean light, boolean glass) {
         r.set(0, 0, w, h);
         float q = Math.min(26, h / 2);
         if (!glass) { fill(light ? 0xFFFFFFFF : 0xFF1C1C1E); c.drawRoundRect(r, q, q, p); return; }
-        float bright = .4f;
-        if (back != null) {
-            BitmapShader s = new BitmapShader(back, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-            float bw = back.getWidth(), bh = back.getHeight(), sx = w / (at.width() * bw), sy = h / (at.height() * bh);
-            Matrix m = new Matrix();
-            m.setScale(sx, sy);
-            m.postTranslate(-at.left * bw * sx, -at.top * bh * sy);
-            s.setLocalMatrix(m);
-            fill(0xFFFFFFFF);
-            p.setShader(s);
-            c.drawRoundRect(r, q, q, p);
-            p.setShader(null);
-            float sum = 0;
-            for (int i = 0; i < 64; i++) {
-                int x = Math.max(0, Math.min(back.getWidth() - 1, (int) ((at.left + at.width() * (i % 8 + .5f) / 8) * bw))), y = Math.max(0, Math.min(back.getHeight() - 1, (int) ((at.top + at.height() * (i / 8 + .5f) / 8) * bh))), v = back.getPixel(x, y);
-                sum += ((v >> 16 & 255) * .3f + (v >> 8 & 255) * .59f + (v & 255) * .11f) / 255;
-            }
-            bright = sum / 64;
-        }
-        // brighter wallpapers get a darker pane, so the white text stays readable
-        fill((int) ((back == null ? .42f : .12f + .5f * bright) * 255) << 24 | 0x14141A);
-        c.drawRoundRect(r, q, q, p);
-        r.set(.5f, .5f, w - .5f, h - .5f);
+        // only the edge of the glass: the pane is the layout's background, and what is behind it is up to the home screen
+        edge(2.5f, q, 0x24FFFFFF, 0x08FFFFFF, 0x14FFFFFF);
+        edge(.5f, q, 0xA6FFFFFF, 0x26FFFFFF, 0x66FFFFFF);
+    }
+
+    private void edge(float in, float q, int a, int b, int e) {
+        r.set(in, in, w - in, h - in);
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(1);
+        p.setStrokeWidth(in * 2);
         p.setColor(0xFFFFFFFF);
-        p.setShader(new LinearGradient(0, 0, w, h, new int[] { 0x99FFFFFF, 0x1FFFFFFF, 0x1FFFFFFF, 0x61FFFFFF }, new float[] { 0, .35f, .65f, 1 }, Shader.TileMode.CLAMP));
-        c.drawRoundRect(r, q - .5f, q - .5f, p);
+        p.setShader(new LinearGradient(0, 0, w, h, new int[] { a, b, b, e }, new float[] { 0, .35f, .65f, 1 }, Shader.TileMode.CLAMP));
+        c.drawRoundRect(r, q - in, q - in, p);
         p.setShader(null);
     }
 

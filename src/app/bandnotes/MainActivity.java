@@ -27,7 +27,7 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
         requestWindowFeature(1); // no title bar
         super.onCreate(state);
         hub = Hub.get(this);
-        if (state == null) Widget.touched(this, getIntent());
+        if (state == null) Widget.touched(getIntent());
         hub.act = this;
         hub.ctx.setBaseContext(this);
         web = hub.page();
@@ -125,7 +125,7 @@ public class MainActivity extends Activity implements View.OnApplyWindowInsetsLi
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         setIntent(i);
-        Widget.touched(this, i);
+        Widget.touched(i);
         web.evaluateJavascript("takeShared()", null);
     }
 

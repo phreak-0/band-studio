@@ -80,3 +80,6 @@ SOFTWARE.
 
 # Watch connection and updates
 How the watches talk was learned from Gadgetbridge (codeberg.org/Freeyourgadget/Gadgetbridge, AGPL 3.0) and miband-hack by Phil Trinh. The steps of a watch update also come from OpenWear by UntrustedTech (GPL 3.0) and probewatch by cperales. Band Studio is under the AGPL 3.0.
+
+# Glass widgets
+How a widget asks the home screen for its blur was learned from Blur Widget Demo by Josh Skinner (MIT) for Samsung and OpenMiuiHome by NEORUAA for Xiaomi. No code was copied.

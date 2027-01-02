@@ -42,6 +42,7 @@ class Hub {
         net = new Net(this);
         look = new Look(this);
         update = new Update(this);
+        Widget.ready(app);
         awake = ((PowerManager) app.getSystemService("power")).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bandstudio:band");
         awake.setReferenceCounted(false);
         line = ((PowerManager) app.getSystemService("power")).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "bandstudio:line");

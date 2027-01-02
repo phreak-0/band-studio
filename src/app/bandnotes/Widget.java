@@ -10,8 +10,6 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Point;
-import android.graphics.Rect;
-import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Icon;
 import android.os.Build;
@@ -21,7 +19,6 @@ import android.view.Display;
 import android.widget.RemoteViews;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -39,24 +36,45 @@ public class Widget extends AppWidgetProvider {
     public static class Week extends Widget { }
     public static class Day extends Widget { }
 
-    private static final Class<?>[] ALL = { Steps.class, Heart.class, Batt.class, Today.class, Sleep.class, Week.class, Day.class };
+    // the same seven for Xiaomi's home screen: only widgets that carry its own marks get its blur, and marked ones leave the normal list of widgets
+    public static class GlassSteps extends Widget { }
+    public static class GlassHeart extends Widget { }
+    public static class GlassBatt extends Widget { }
+    public static class GlassToday extends Widget { }
+    public static class GlassSleep extends Widget { }
+    public static class GlassWeek extends Widget { }
+    public static class GlassDay extends Widget { }
+
+    private static final Class<?>[] ALL = { Steps.class, Heart.class, Batt.class, Today.class, Sleep.class, Week.class, Day.class, GlassSteps.class, GlassHeart.class, GlassBatt.class, GlassToday.class, GlassSleep.class, GlassWeek.class, GlassDay.class };
     private static final ExecutorService work = Executors.newSingleThreadExecutor();
     private static Draw draw;
     private static String open = "";
 
-    private static String kind(Class<?> k) { return k.getSimpleName().toLowerCase(java.util.Locale.US); }
+    private static String kind(Class<?> k) { return k.getSimpleName().replace("Glass", "").toLowerCase(java.util.Locale.US); }
     private static SharedPreferences box(Context c) { return c.getSharedPreferences("widgets", 0); }
-    private static File wall(Context c) { return new File(c.getFilesDir(), "wall.png"); }
+    private static boolean made(String by) { return (" " + Build.MANUFACTURER + " " + Build.BRAND + " ").toLowerCase(java.util.Locale.US).contains(" " + by + " "); }
+    private static boolean xiaomi() { return made("xiaomi") || made("redmi") || made("poco"); }
+    private static boolean samsung() { return made("samsung") && Build.VERSION.SDK_INT >= 35; }
+
+    /** Once per start: switches the Xiaomi ones on where they mean something, and clears what older versions kept. */
+    static void ready(final Context c) {
+        work.execute(new Runnable() { @Override public void run() {
+            new File(c.getFilesDir(), "wall.png").delete();
+            if (xiaomi()) for (Class<?> k : ALL) if (k.getSimpleName().startsWith("Glass"))
+                try { c.getPackageManager().setComponentEnabledSetting(new ComponentName(c, k), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP); } catch (RuntimeException e) { }
+        } });
+    }
+
     private static Point screen(Context c) { Point p = new Point(); ((android.view.WindowManager) c.getSystemService("window")).getDefaultDisplay().getRealSize(p); return p.x > p.y ? new Point(p.y, p.x) : p; }
 
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) { later(c, ids, goAsync()); }
 
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { later(c, new int[] { id }, goAsync()); }
 
-    @Override public void onDeleted(Context c, int[] ids) {
-        SharedPreferences.Editor e = box(c).edit();
-        for (int id : ids) e.remove("at-" + id);
-        e.apply();
+    /** Xiaomi's home screen asks in its own words when a page with the widget comes into view, or when the person changes the material. */
+    @Override public void onReceive(Context c, Intent i) {
+        int[] ids = i.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS);
+        if ("miui.appwidget.action.APPWIDGET_UPDATE".equals(i.getAction())) { if (ids != null) later(c, ids, goAsync()); } else super.onReceive(c, i);
     }
 
     private void later(final Context c, final int[] ids, final PendingResult r) {
@@ -99,21 +117,24 @@ public class Widget extends AppWidgetProvider {
         String look = box(c).getString("look", "auto");
         JSONObject x = data(c);
         RemoteViews v = new RemoteViews(c.getPackageName(), 0x7f020000);
+        v.setInt(android.R.id.background, "setBackgroundResource", look.equals("glass") ? pane(c, o.getBoolean("background_blur_enable")) : 0);
         if (look.equals("glass")) {
-            String[] q = box(c).getString("at-" + id, "").split(",");
-            float l = (s.x - pw) / 2f, t = s.y * .1f;
-            if (q.length == 2) { l = Integer.parseInt(q[0]); t = Integer.parseInt(q[1]); }
-            v.setImageViewBitmap(android.R.id.icon, draw(c).make(k, pw, ph, Draw.GLASS, x, back(c), new RectF(l / s.x, t / s.y, (l + pw) / s.x, (t + ph) / s.y)));
+            v.setImageViewBitmap(android.R.id.icon, draw(c).make(k, pw, ph, Draw.GLASS, x));
         } else if (look.equals("auto") && Build.VERSION.SDK_INT >= 31)
-            v.setIcon(android.R.id.icon, "setImageIcon", Icon.createWithBitmap(draw(c).make(k, pw, ph, Draw.LIGHT, x, null, null)), Icon.createWithBitmap(draw(c).make(k, pw, ph, Draw.DARK, x, null, null)));
-        else v.setImageViewBitmap(android.R.id.icon, draw(c).make(k, pw, ph, look.equals("dark") || look.equals("auto") && night(c) ? Draw.DARK : Draw.LIGHT, x, null, null));
+            v.setIcon(android.R.id.icon, "setImageIcon", Icon.createWithBitmap(draw(c).make(k, pw, ph, Draw.LIGHT, x)), Icon.createWithBitmap(draw(c).make(k, pw, ph, Draw.DARK, x)));
+        else v.setImageViewBitmap(android.R.id.icon, draw(c).make(k, pw, ph, look.equals("dark") || look.equals("auto") && night(c) ? Draw.DARK : Draw.LIGHT, x));
         v.setContentDescription(android.R.id.icon, "Band Studio " + k);
-        // mutable, so the launcher can add where on the screen the widget was touched; the target is fixed
-        v.setOnClickPendingIntent(android.R.id.icon, PendingIntent.getActivity(c, 1000 + id, new Intent(c, MainActivity.class).setAction("widget").putExtra("id", id).putExtra("open", k), PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)));
+        v.setOnClickPendingIntent(android.R.id.icon, PendingIntent.getActivity(c, 1000 + id, new Intent(c, MainActivity.class).setAction("widget").putExtra("open", k), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
         m.updateAppWidget(id, v);
     }
 
-    private static Bitmap back(Context c) { return BitmapFactory.decodeFile(wall(c).getPath()); }
+    /** The tint of the glass. It is thinner where the home screen blurs, and thicker over a bright wallpaper, so white text stays readable. Android tells every app whether the wallpaper is bright, without showing it. */
+    private static int pane(Context c, boolean blurred) {
+        boolean bright = false;
+        try { android.app.WallpaperColors w = android.app.WallpaperManager.getInstance(c).getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM); bright = w != null && w.getPrimaryColor().luminance() > .35f; } catch (RuntimeException e) { }
+        int n = blurred ? 1 : samsung() ? bright ? 1 : 0 : bright ? 2 : 1;
+        return 0x7f01000b + n;
+    }
 
     /** What the page knew last. On a later day yesterday's steps and heart rate no longer count. */
     private static JSONObject data(Context c) {
@@ -134,35 +155,13 @@ public class Widget extends AppWidgetProvider {
 
     static void put(Context c, String json) { box(c).edit().putString("data", json).apply(); all(c); }
 
-    static String look(Context c) { return box(c).getString("look", "auto") + "," + (wall(c).exists() ? 1 : 0); }
+    static String look(Context c) { return box(c).getString("look", "auto") + "," + (samsung() ? "s" : xiaomi() ? "x" : ""); }
 
     static void look(Context c, String k) { box(c).edit().putString("look", k).apply(); all(c); }
 
-    /** The person's own wallpaper picture, already cut to the shape of the screen. Android lets no app read the real one or blur what is behind a widget. */
-    static void wall(final Context c, final String jpeg) {
-        work.execute(new Runnable() { @Override public void run() {
-            try {
-                byte[] b = Base64.decode(jpeg, 0);
-                Bitmap p = BitmapFactory.decodeByteArray(b, 0, b.length).copy(Bitmap.Config.ARGB_8888, true);
-                int w = p.getWidth(), h = p.getHeight();
-                int[] x = new int[w * h];
-                p.getPixels(x, 0, w, 0, 0, w, h);
-                Blur.run(x, w, h, Math.max(2, w / 26));
-                p.setPixels(x, 0, w, 0, 0, w, h);
-                FileOutputStream o = new FileOutputStream(wall(c));
-                try { p.compress(Bitmap.CompressFormat.PNG, 100, o); } finally { o.close(); }
-            } catch (Exception e) { }
-            Hub h = Hub.now();
-            if (h != null) h.tell("widget", wall(c).exists() ? "wall" : "nowall", "");
-        } });
-        all(c);
-    }
-
     static String picture(Context c, String k, String look) {
         float w = Draw.wide(k) ? 338 : 160, h = k.equals("day") ? 338 : 160, n = 2;
-        boolean g = look.equals("glass");
-        RectF at = new RectF(.06f, .1f, .06f + (Draw.wide(k) ? .88f : .41f), .1f + (k.equals("day") ? .41f : .19f));
-        Bitmap b = draw(c).make(k, (int) (w * n), (int) (h * n), g ? Draw.GLASS : look.equals("dark") || look.equals("auto") && night(c) ? Draw.DARK : Draw.LIGHT, data(c), g ? back(c) : null, at);
+        Bitmap b = draw(c).make(k, (int) (w * n), (int) (h * n), look.equals("glass") ? Draw.GLASS : look.equals("dark") || look.equals("auto") && night(c) ? Draw.DARK : Draw.LIGHT, data(c));
         ByteArrayOutputStream o = new ByteArrayOutputStream();
         b.compress(Bitmap.CompressFormat.PNG, 100, o);
         return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
@@ -171,22 +170,18 @@ public class Widget extends AppWidgetProvider {
     static boolean pin(Context c, String k) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         if (!m.isRequestPinAppWidgetSupported()) return false;
-        for (Class<?> q : ALL) if (kind(q).equals(k)) return m.requestPinAppWidget(new ComponentName(c, q), null, null);
+        boolean g = xiaomi() && box(c).getString("look", "").equals("glass");
+        for (int t = 0; t < 2; t++, g = false)
+            for (Class<?> q : ALL) if (kind(q).equals(k) && q.getSimpleName().startsWith("Glass") == g)
+                try { if (m.requestPinAppWidget(new ComponentName(c, q), null, null)) return true; } catch (RuntimeException e) { } // not known to the system yet: the normal one then
         return false;
     }
 
-    /** A widget was touched: remember where it is, so its glass shows the right part of the wallpaper, and which page to open. */
-    static void touched(Context c, Intent i) {
+    /** A widget was touched: which page to open. */
+    static void touched(Intent i) {
         if (i == null || !"widget".equals(i.getAction())) return;
         open = String.valueOf(i.getStringExtra("open"));
-        int id = i.getIntExtra("id", 0);
-        Rect r = i.getSourceBounds();
         i.setAction(Intent.ACTION_MAIN);
-        if (id == 0 || r == null || r.isEmpty()) return;
-        String now = r.left + "," + r.top;
-        if (now.equals(box(c).getString("at-" + id, ""))) return;
-        box(c).edit().putString("at-" + id, now).apply();
-        if (box(c).getString("look", "").equals("glass")) all(c);
     }
 
     static synchronized String opened() { String s = open; open = ""; return s; }

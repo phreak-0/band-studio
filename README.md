@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="../../releases/latest"><img src="images/download.png" alt="Download for Android" width="230"></a><br>
-  <sub>Version 12.1 · Android 10 or later</sub>
+  <sub>Version 12.2 · Android 10 or later</sub>
 </p>
 
 <table>
@@ -30,7 +30,7 @@
 - **Watch faces:** more than 120 on the Smart Band 9 Pro, sent over Bluetooth without Mi Fitness. You can also make your own.
 - **Several watches:** switch between them, each with its own data.
 - **Updates:** the app looks for new versions by itself and installs them when you tap Update. It can also update Xiaomi watches that connect like the Smart Band 9 Pro, which is experimental and not tried on a real watch yet.
-- **Widgets:** steps, heart rate, sleep, battery and more on your home screen, in light, dark or blurred glass.
+- **Widgets:** steps, heart rate, sleep, battery and more on your home screen, in light, dark or glass. On Xiaomi and Samsung phones the glass asks the home screen to blur your wallpaper, which is new and still needs testing.
 - **Health:** steps, sleep, heart rate, blood oxygen, stress and standing, with a calendar of every saved day.
 - **Workouts:** run, walk, ride or hike, with a map of your route.
 - **On your wrist:** notifications, calls, music, weather in °C or °F, and Find my phone.

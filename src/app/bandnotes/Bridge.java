@@ -136,7 +136,6 @@ class Bridge {
     @JavascriptInterface public void putWidgets(String json) { Widget.put(h.app, json); }
     @JavascriptInterface public String widgetLook() { return Widget.look(h.app); }
     @JavascriptInterface public void setWidgetLook(String k) { Widget.look(h.app, k); }
-    @JavascriptInterface public void widgetWall(String jpeg) { Widget.wall(h.app, jpeg); }
     @JavascriptInterface public String widgetPicture(String k, String look) { return Widget.picture(h.app, k, look); }
     @JavascriptInterface public boolean pinWidget(String k) { return Widget.pin(h.app, k); }
     @JavascriptInterface public String widgetOpened() { return Widget.opened(); }
