@@ -133,6 +133,13 @@ class Bridge {
     @JavascriptInterface public void lookForUpdate() { h.update.look(); }
     @JavascriptInterface public void getUpdate(String url, String sha) { h.update.fetch(url, sha == null ? "" : sha); }
     @JavascriptInterface public void stopUpdate() { h.update.cancel(); }
+    @JavascriptInterface public void putWidgets(String json) { Widget.put(h.app, json); }
+    @JavascriptInterface public String widgetLook() { return Widget.look(h.app); }
+    @JavascriptInterface public void setWidgetLook(String k) { Widget.look(h.app, k); }
+    @JavascriptInterface public void widgetWall(String jpeg) { Widget.wall(h.app, jpeg); }
+    @JavascriptInterface public String widgetPicture(String k, String look) { return Widget.picture(h.app, k, look); }
+    @JavascriptInterface public boolean pinWidget(String k) { return Widget.pin(h.app, k); }
+    @JavascriptInterface public String widgetOpened() { return Widget.opened(); }
     @JavascriptInterface public String account() { return Safe.get(h.app); }
     @JavascriptInterface public void keepAccount(String s) { Safe.put(h.app, s); }
     /** True if the app is closed, so a notification does the telling. */

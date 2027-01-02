@@ -1,0 +1,1 @@
+package android.graphics;public class Matrix{public java.awt.geom.AffineTransform t=new java.awt.geom.AffineTransform();public void setScale(float x,float y){t.setToScale(x,y);}public void postTranslate(float x,float y){t.preConcatenate(java.awt.geom.AffineTransform.getTranslateInstance(x,y));}}
